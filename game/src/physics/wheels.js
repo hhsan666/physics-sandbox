@@ -42,6 +42,8 @@ export function resolveRollingContacts(contacts, h) {
       wb = j.b.invMass * t;
     }
     const r = w.radius;
+    // Normal force this substep (impulse over time), summed for the step's average wheel load.
+    w.loadSum += c.lambda / (h * h);
     const slip = (p.vx - svx) * tx + (p.vy - svy) * ty + w.spin * r;
     const k = p.invMass + (r * r) / w.inertia + wa * (1 - t) + wb * t;
     if (k === 0) continue;
@@ -62,10 +64,13 @@ export function resolveRollingContacts(contacts, h) {
   }
 }
 
-/** Turn each wheel by its spin, for drawing spokes. */
-export function advanceWheelAngles(particles, dt) {
+/** Turn each wheel by its spin, for drawing spokes, and settle its load over the step's substeps. */
+export function advanceWheelAngles(particles, dt, substeps = 1) {
   for (let i = 0; i < particles.length; i++) {
     const w = particles[i].wheel;
-    if (w) w.angle -= w.spin * dt;
+    if (!w) continue;
+    w.angle -= w.spin * dt;
+    w.load += (w.loadSum / substeps - w.load) * 0.25;
+    w.loadSum = 0;
   }
 }

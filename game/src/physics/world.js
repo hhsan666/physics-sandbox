@@ -114,7 +114,7 @@ export class PhysicsWorld {
     }
     for (let i = 0; i < joints.length; i++) settleJointForce(joints[i]);
     clearForces(particles);
-    advanceWheelAngles(particles, dt);
+    advanceWheelAngles(particles, dt, n);
     this.cullFallen();
     this.steps++;
     return this.fracture.update(dt);

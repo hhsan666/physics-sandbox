@@ -23,6 +23,7 @@ export class TestRun {
     this.outcome = null;
     this.timeline = [];
     this.trail = [];
+    this.path = [];
     this.crateTrails = new Map();
     this.nextSample = 0;
     this.peakStress = 0;
@@ -90,6 +91,7 @@ export class TestRun {
       this.maxDistance = Math.max(this.maxDistance, center.x - c.vehicle.x);
       if (this.trail.length === 0 || this.time - this.trail.at(-1).t > 0.05) this.trail.push({ x: center.x, y: center.y, t: this.time });
       if (this.trail.length > 160) this.trail.shift();
+      this.recordPath(center);
       const grounded = v.wheels.some((w) => w.alive && w.wheel.grounded);
       this.airborne = grounded ? 0 : this.airborne + dt;
       if (this.airborne > 0.35 && !this.airborneShown && this.state === 'running' && center.y > -30) {
@@ -131,6 +133,7 @@ export class TestRun {
       this.maxDistance = Math.max(this.maxDistance, pod.x - c.mounts[0].x);
       if (this.trail.length === 0 || this.time - this.trail.at(-1).t > 0.05) this.trail.push({ x: pod.x, y: pod.y, t: this.time });
       if (this.trail.length > 240) this.trail.shift();
+      this.recordPath(pod);
       if (this.state === 'running') {
         if (pod.x >= c.goalX && pod.y > -3) this.win('landed');
         else if (pod.y < -8) this.lose('fell');
@@ -138,6 +141,13 @@ export class TestRun {
         else if (this.time > 30) this.lose('stuck');
       }
     }
+  }
+
+  /** The whole route of the payload, every 0.1 s, kept for the next attempt's ghost trail. */
+  recordPath(p) {
+    if (p.y < -30) return;
+    if (this.path.length === 0 || this.time - this.path.at(-1).t >= 0.1) this.path.push({ x: p.x, y: p.y, t: this.time });
+    if (this.path.length > 600) this.path.shift();
   }
 
   win(reason) {
@@ -176,6 +186,50 @@ export class TestRun {
     let peak = 0;
     for (const j of this.rig.memberList) if (!j.broken && j.stress > peak) peak = j.stress;
     return peak;
+  }
+
+  /**
+   * The payload's state machine as the HUD lists it: every state it can be in, and the one it is in
+   * now. A crossing vehicle waits, rolls, tips, flies, falls, arrives or is lost; the lamp settles,
+   * holds, sways, leans, is held or topples; the probe sits on its pad, climbs, cruises, descends,
+   * arrives or is lost.
+   */
+  stateMachine() {
+    const c = this.contract;
+    const done = this.state === 'won' ? 'won' : this.state === 'lost' ? 'lost' : null;
+    if (c.kind === 'tower') {
+      const states = ['SETTLING', 'HOLDING', 'SWAYING', 'LEANING', 'HELD', 'TOPPLED'];
+      let current = 'SETTLING';
+      if (done) current = done === 'won' ? 'HELD' : 'TOPPLED';
+      else if (this.state === 'running') {
+        const lamp = this.rig.mounts.lamp;
+        const sway = lamp ? Math.abs(lamp.x - this.lampStart.x) : 0;
+        current = sway > 0.6 ? 'LEANING' : sway > 0.2 ? 'SWAYING' : 'HOLDING';
+      }
+      return { label: 'LAMP', states, current };
+    }
+    if (c.kind === 'flight') {
+      const states = ['ON PAD', 'CLIMBING', 'CRUISING', 'DESCENDING', 'ARRIVED', 'LOST'];
+      let current = 'ON PAD';
+      if (done) current = done === 'won' ? 'ARRIVED' : 'LOST';
+      else if (this.state === 'running') {
+        const vy = (this.rig.mounts.pod[0].vy + this.rig.mounts.pod[1].vy) / 2;
+        current = vy > 0.6 ? 'CLIMBING' : vy < -0.6 ? 'DESCENDING' : 'CRUISING';
+      }
+      return { label: 'PROBE', states, current };
+    }
+    const states = ['WAITING', 'ROLLING', 'TIPPING', 'AIRBORNE', 'FALLING', 'ARRIVED', 'LOST'];
+    let current = 'WAITING';
+    const v = this.rig.vehicle;
+    if (done) current = done === 'won' ? 'ARRIVED' : this.outcome === 'fell' ? 'FALLING' : 'LOST';
+    else if (this.state === 'running' && v) {
+      const [bl, br] = v.chassis;
+      const tilt = Math.abs((Math.atan2(br.y - bl.y, br.x - bl.x) * 180) / Math.PI);
+      const vy = (bl.vy + br.vy) / 2;
+      if (this.airborne > 0.2) current = vy < -3 && (this.vehicleCenter?.y ?? 0) < -0.5 ? 'FALLING' : 'AIRBORNE';
+      else current = tilt > 12 ? 'TIPPING' : 'ROLLING';
+    }
+    return { label: v ? v.spec.name.toUpperCase() : 'VEHICLE', states, current };
   }
 
   /** The member under the most stress right now. */
@@ -221,6 +275,7 @@ export class TestRun {
       bestChain: this.world.fracture.bestChain,
       timeline: this.timeline,
       trail: this.trail,
+      path: this.path,
       crisis: this.crisis.record(),
       census: this.census(),
       notes: this.notes,

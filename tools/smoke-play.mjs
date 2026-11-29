@@ -132,6 +132,27 @@ for (let i = 0; i < 30; i++) {
 }
 console.log('probe:', await state(), await page.evaluate(() => window.girderGale.results?.result.grade));
 await snap('probe');
+// Contract 3, the lamp tower in the gale, with the force view toggled off and on again.
+await page.keyboard.press('KeyM');
+await page.waitForTimeout(200);
+await page.keyboard.press('Digit3');
+await page.waitForTimeout(200);
+await page.keyboard.press('KeyK');
+await page.keyboard.press('Space');
+await page.waitForTimeout(1500);
+await page.keyboard.press('KeyF');
+await page.keyboard.press('KeyF');
+await snap('tower');
+for (let i = 0; i < 50; i++) {
+  if ((await state()).screen === 'results') break;
+  const crisis = await page.evaluate(() => Boolean(window.girderGale.run?.crisis.active));
+  if (crisis) await page.keyboard.press('Digit2');
+  await page.waitForTimeout(500);
+}
+console.log('tower:', await state(), await page.evaluate(() => window.girderGale.results?.result.grade));
+await page.keyboard.press('KeyE');
+await page.waitForTimeout(300);
+await snap('tower-rebuild');
 await page.keyboard.press('KeyH');
 console.log(errors.length ? 'PAGE ERRORS:\n' + errors.join('\n') : 'no page errors');
 await browser.close();

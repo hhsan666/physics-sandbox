@@ -115,4 +115,11 @@ export function drawResults(ctx, ui, view) {
     text(ctx, `Risk taken: ${summary.crisis.risk}% · ${summary.crisis.timedOut ? 'clock ran out' : 'your call'}`, 34, 556, 10, BRASS, 800);
   }
   text(ctx, `Outcome: ${summary.outcome ?? 'stopped'} · crates ${summary.delivered}/${summary.crates}`, 34, 600, 11, PAPER, 800);
+  // Attempt history: how this try compares with the one before it.
+  if (view.attempt) {
+    const prev = view.previous;
+    const delta = prev ? result.total - prev.score : null;
+    const line = prev ? `Attempt ${view.attempt} · last try ${prev.score} pts → ${delta >= 0 ? '+' : ''}${delta}` : `Attempt ${view.attempt} · first try`;
+    text(ctx, line, 34, 578, 11, delta === null ? BRASS : delta >= 0 ? '#7dffa8' : '#ff8a7a', 900);
+  }
 }

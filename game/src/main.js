@@ -17,11 +17,15 @@ import { MATERIALS, TOOL_ORDER } from './parts/materials.js';
 import { Camera, VIEW_H, VIEW_W } from './render/camera.js';
 import { Backdrop } from './render/backdrop.js';
 import { EffectSystem } from './render/particles.js';
-import { drawBlueprintDesign, drawBlueprintGrid, drawRig, drawWorld, vignette } from './render/scene.js';
+import {
+  drawBlueprintDesign, drawBlueprintGrid, drawGhostTrail, drawLastTestBreaks, drawLastTestHeat, drawRig, drawWorld, vignette,
+} from './render/scene.js';
+import { drawForceOverlay } from './render/force-arrows.js';
 import { PAPER, BRASS, headFont } from './render/palette.js';
-import { UiLayer, button, outlinedText, text } from './ui/widgets.js';
+import { UiLayer, button, outlinedText, panel, text } from './ui/widgets.js';
 import {
   drawBudget, drawCallouts, drawCensus, drawContractCard, drawCrisisPanel, drawGoals, drawLegend, drawPartCard, drawRouteBar, drawSimStats,
+  drawStateStrip, drawStressSparkline,
 } from './ui/hud.js';
 import { drawResults } from './ui/results.js';
 import { MENU, drawTitle } from './ui/title.js';
@@ -33,7 +37,8 @@ import { setupShot } from './shots/presets.js';
 export const CRISIS_TIME_SCALE = 0.1;
 
 const TEST_KEYS = [
-  ['SPACE', 'back to build'], ['S', 'slow-mo'], ['P', 'pause'], ['R', 'restart test'], ['1-3', 'crisis choice'], ['V', 'sound'], ['ESC', 'build'],
+  ['SPACE', 'back to build'], ['S', 'slow-mo'], ['P', 'pause'], ['R', 'restart'], ['1-3', 'crisis choice'], ['F', 'force view'],
+  ['WHEEL', 'zoom'], ['V', 'sound'], ['ESC', 'build'],
 ];
 
 export class App {
@@ -65,6 +70,9 @@ export class App {
     this.backdrop = new Backdrop(1);
     this.terrainShapes = [];
     this.recentSnap = 0;
+    this.history = new Map();
+    this.ghost = null;
+    this.forceView = true;
     this.resize();
     if (!this.shotMode) window.addEventListener('resize', () => this.resize());
     this.enterTitle();
@@ -132,6 +140,9 @@ export class App {
     }
     this.ledger.saveBlueprint(contract.id, bp);
     this.screen = 'test';
+    const story = this.historyOf(contract.id);
+    story.attempts++;
+    this.ghost = story.last ? story.last.path : null;
     this.rig = assembleRig(contract, bp, this.ledger.upgrades());
     this.terrainShapes = this.rig.world.terrain;
     this.effects.clear();
@@ -169,13 +180,27 @@ export class App {
     const result = scoreRun(contract, summary, cost);
     if (!contract.sandbox) this.ledger.submit(contract.id, result, cost);
     const idx = CONTRACTS.findIndex((c) => c.id === contract.id);
+    // Remember this attempt: its route, where it snapped and how hot each member ran.
+    const story = this.historyOf(contract.id);
+    const previous = story.last;
+    const heat = new Map();
+    for (const [memberId, j] of this.rig.memberJoints) heat.set(memberId, j.broken ? 1 : j.peakStress);
+    story.last = { path: summary.path.slice(), heat, breaks: summary.breaks.map((e) => ({ x: e.x, y: e.y, time: e.time, material: e.material })), score: result.total, stars: result.stars };
     this.results = {
       result, summary, contract, client: clientOf(contract), cost,
       offer: result.passed && !contract.sandbox ? this.ledger.offer(contract.seed + result.total) : [],
       picked: null, hasNext: idx >= 0 && idx < CONTRACTS.length - 1,
+      attempt: story.attempts, previous: previous ? { score: previous.score, stars: previous.stars } : null,
     };
     this.screen = 'results';
     this.sound.setMotor(false);
+  }
+
+  /** Attempts at a contract this session, with the last one's route, heat map and snaps. */
+  historyOf(contractId) {
+    let story = this.history.get(contractId);
+    if (!story) this.history.set(contractId, (story = { attempts: 0, last: null }));
+    return story;
   }
 
   nextContract() {
@@ -336,6 +361,7 @@ export class App {
       this.sound.setMotor(false);
       this.enterBuild(this.contract, this.editor.blueprint);
     } else if (k === 'KeyS') this.slowmo = !this.slowmo;
+    else if (k === 'KeyF') this.forceView = !this.forceView;
     else if (k === 'KeyP') this.paused = !this.paused;
     else if (k === 'KeyR') this.enterTest();
   }
@@ -482,12 +508,18 @@ export class App {
     const c = this.contract;
     const ed = this.editor;
     const cam = this.camera;
+    const story = this.historyOf(c.id);
     drawWorld(ctx, cam, c, this.backdrop, this.terrainShapes, this.time);
     this.backdrop.drawCloudSea(ctx, cam, -9, this.time);
     drawBlueprintGrid(ctx, cam, c.build);
+    if (story.last) {
+      drawGhostTrail(ctx, cam, story.last.path, 'LAST TRY');
+      drawLastTestHeat(ctx, cam, ed.blueprint, story.last);
+    }
     drawBlueprintDesign(ctx, cam, ed, c, this.time);
+    if (story.last) drawLastTestBreaks(ctx, cam, story.last, ed.blueprint);
     const cost = ed.blueprint.cost(this.ledger.upgrades()).total;
-    drawContractCard(ctx, c, clientOf(c), null, { width: 344 });
+    drawContractCard(ctx, c, clientOf(c), null, { width: 344, attempt: story.attempts + 1 });
     drawBudget(ctx, cost, this.budgetFor(c), 10, 90, 344);
     drawPartCard(ctx, ed.tool, 10, 138, this.ledger.upgrades());
     drawRouteBar(ctx, this.ledger, c);
@@ -505,7 +537,12 @@ export class App {
     button(ctx, this.ui, 'build:sample', bx, 224, 160, 30, 'GUILD SAMPLE [K]', { size: 11 });
     button(ctx, this.ui, 'build:clear', bx, 262, 76, 30, 'CLEAR', { size: 11, fill: '#e7a08a' });
     button(ctx, this.ui, 'build:menu', bx + 84, 262, 76, 30, 'MAP', { size: 11 });
-    text(ctx, `GRID SNAP ${ed.snapOn ? 'ON' : 'OFF'} [G] · WHEEL ZOOM`, bx + 160, 306, 10, BRASS, 800, 'right');
+    panel(ctx, bx, 300, 160, story.last ? 62 : 26, null, { radius: 7 });
+    text(ctx, `GRID SNAP ${ed.snapOn ? 'ON' : 'OFF'} [G] · WHEEL ZOOM`, bx + 80, 317, 9, BRASS, 800, 'center');
+    if (story.last) {
+      text(ctx, `LAST TRY: ${story.last.breaks.length} snapped`, bx + 80, 336, 10, '#ff8a7a', 900, 'center');
+      text(ctx, 'glow = peak stress it reached', bx + 80, 352, 9, PAPER, 700, 'center');
+    }
     // Client tip bubble.
     drawTip(ctx, clientOf(c), this.line, ed);
     if (ed.message && this.time - ed.messageTime < 2.5) {
@@ -519,23 +556,27 @@ export class App {
     const cam = this.camera;
     const run = this.run;
     drawWorld(ctx, cam, c, this.backdrop, this.terrainShapes, this.time);
+    if (this.ghost) drawGhostTrail(ctx, cam, this.ghost, 'LAST TRY');
     drawRig(ctx, cam, this.rig, run, this.effects, run.time);
     this.backdrop.drawCloudSea(ctx, cam, -9, this.time);
+    if (this.forceView && !frozen) drawForceOverlay(ctx, cam, this.rig, { run });
     vignette(ctx);
     if (frozen) return;
     const client = clientOf(c);
-    drawContractCard(ctx, c, client, this.line, { width: 344 });
+    drawContractCard(ctx, c, client, this.line, { width: 344, attempt: this.historyOf(c.id).attempts });
     const progress = this.progressFor(c, run);
     drawRouteBar(ctx, this.ledger, c, progress);
     const cost = this.editor.blueprint.cost(this.ledger.upgrades()).total + run.crisis.spent;
     drawGoals(ctx, liveGoals(c, run, cost), { width: 340 });
     const counts = run.census();
     drawCensus(ctx, counts, 862, 112, { recentSnap: run.time - this.recentSnap < 1.2 && counts.snapped > 0 });
-    drawLegend(ctx, toolsFor(c), 862, 250);
+    drawStressSparkline(ctx, run, 862, 250, 152, 84);
+    drawLegend(ctx, toolsFor(c), 862, 342);
     if (run.crisis.active) drawCrisisPanel(ctx, this.ui, run.crisis.active, run.crisis.timeLeft(), 10, 196);
+    drawStateStrip(ctx, run.stateMachine(), 10, 508);
     drawCallouts(ctx, run.callouts, run.time);
     const modeTag = this.paused ? 'PAUSED' : run.crisis.active ? `CRISIS SLOW-MO ×${CRISIS_TIME_SCALE}` : this.slowmo ? 'SLOW-MO ×0.25' : 'LIVE ×1.0';
-    drawSimStats(ctx, this.rig.world.stats(), `t ${run.time.toFixed(1)} s · ${modeTag}`, 536);
+    drawSimStats(ctx, this.rig.world.stats(), `t ${run.time.toFixed(1)} s · ${modeTag}`, 500);
     if (this.paused || this.slowmo) outlinedText(ctx, modeTag, 512, 300, headFont(30), PAPER, '#1d1724', 6, 'center', 'middle');
     drawToolbar(ctx, this.ui, c, this.editor.tool, this.editor.blueprint.counts(), { dim: true, title: 'TESTING', subtitle: 'SPACE to edit', keys: TEST_KEYS });
   }

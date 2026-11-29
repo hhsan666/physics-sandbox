@@ -5,7 +5,9 @@
 
 import { MATERIALS } from '../parts/materials.js';
 import { VEHICLES } from '../parts/vehicles.js';
-import { BRASS, INK, PAPER, bodyFont, headFont } from './palette.js';
+import { BRASS, INK, PAPER, bodyFont, headFont, stressColor } from './palette.js';
+import { drawProps } from './props.js';
+import { closestOnSegment } from '../core/vec2.js';
 import { drawAnchor, drawScenery, drawTerrain } from './terrain.js';
 import { drawBalloon, drawMember, drawNode } from './members.js';
 import { crateLabel, drawCrate, drawLamp, drawProbePod, drawVehicle, drawWheel } from './vehicles.js';
@@ -16,7 +18,108 @@ export function drawWorld(ctx, cam, contract, backdrop, shapes, time) {
   backdrop.draw(ctx, cam, time);
   drawScenery(ctx, cam, contract.scenery ?? []);
   drawTerrain(ctx, cam, shapes);
+  drawProps(ctx, cam, contract, time);
   if (contract.goalX !== undefined && contract.kind !== 'tower') drawGoalFlag(ctx, cam, contract);
+}
+
+/** The path the payload took on the previous attempt, faint and dashed, labelled at its end. */
+export function drawGhostTrail(ctx, cam, points, label = 'LAST TRY') {
+  if (!points || points.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(40, 30, 60, 0.55)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([3, 6]);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  points.forEach((p, i) => (i === 0 ? ctx.moveTo(cam.sx(p.x), cam.sy(p.y)) : ctx.lineTo(cam.sx(p.x), cam.sy(p.y))));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const end = points.at(-1);
+  const ex = cam.sx(end.x);
+  const ey = cam.sy(end.y);
+  ctx.fillStyle = 'rgba(40, 30, 60, 0.75)';
+  ctx.beginPath();
+  ctx.arc(ex, ey, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = bodyFont(10, 900);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(251,243,228,0.9)';
+  ctx.lineWidth = 3;
+  ctx.strokeText(label, ex + 8, ey);
+  ctx.fillStyle = 'rgba(40, 30, 60, 0.95)';
+  ctx.fillText(label, ex + 8, ey);
+  ctx.restore();
+}
+
+/**
+ * The last test laid over the blueprint: each member glows with the peak stress it reached, and a
+ * red cross marks every place a member snapped, so the next fix goes where the last design failed.
+ */
+export function drawLastTestHeat(ctx, cam, blueprint, last) {
+  if (!last) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const m of blueprint.members) {
+    const heat = last.heat.get(m.id);
+    if (heat === undefined || heat < 0.45) continue;
+    const a = blueprint.node(m.a);
+    const b = blueprint.node(m.b);
+    ctx.strokeStyle = stressColor(heat, 0.55);
+    ctx.lineWidth = Math.max(10, cam.zoom * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(cam.sx(a.x), cam.sy(a.y));
+    ctx.lineTo(cam.sx(b.x), cam.sy(b.y));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Red crosses where the last test snapped, with when it happened. Only snaps on the design as it
+ * stands count: pieces that broke again while falling are left out.
+ */
+export function drawLastTestBreaks(ctx, cam, last, blueprint = null) {
+  if (!last) return;
+  const nearDesign = (e) => {
+    if (!blueprint) return true;
+    return blueprint.members.some((m) => {
+      const a = blueprint.node(m.a);
+      const b = blueprint.node(m.b);
+      return closestOnSegment(e.x, e.y, a.x, a.y, b.x, b.y).d2 < 0.6 * 0.6;
+    });
+  };
+  ctx.save();
+  last.breaks.filter(nearDesign).slice(0, 8).forEach((e, i) => {
+    const x = cam.sx(e.x);
+    const y = cam.sy(e.y);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(x - 8, y - 8);
+    ctx.lineTo(x + 8, y + 8);
+    ctx.moveTo(x + 8, y - 8);
+    ctx.lineTo(x - 8, y + 8);
+    ctx.stroke();
+    ctx.strokeStyle = '#ff4a3a';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    if (i < 3) {
+      const str = `SNAPPED ${e.time.toFixed(1)}s`;
+      ctx.font = headFont(10);
+      const w = ctx.measureText(str).width + 12;
+      ctx.fillStyle = 'rgba(160, 20, 20, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(x + 10, y + 4 + i * 2, w, 18, 5);
+      ctx.fill();
+      ctx.fillStyle = PAPER;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(str, x + 16, y + 13 + i * 2);
+    }
+  });
+  ctx.restore();
 }
 
 function drawGoalFlag(ctx, cam, contract) {

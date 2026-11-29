@@ -55,20 +55,35 @@ export class Backdrop {
   }
 
   drawFarIsland(ctx, x, y, w, tint) {
+    // A far island in haze: a flat green top, a jagged rocky underside and a hanging tip.
     ctx.save();
-    ctx.globalAlpha = 0.55;
-    ctx.fillStyle = tint > 0.5 ? '#7fa6c6' : '#8daed0';
+    w *= 0.62;
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = tint > 0.5 ? '#7d9fc0' : '#8aa9cc';
     ctx.beginPath();
     ctx.moveTo(x - w / 2, y);
-    ctx.quadraticCurveTo(x, y - w * 0.12, x + w / 2, y);
-    ctx.lineTo(x + w * 0.2, y + w * 0.35);
-    ctx.lineTo(x, y + w * 0.55);
-    ctx.lineTo(x - w * 0.25, y + w * 0.3);
+    ctx.lineTo(x + w / 2, y);
+    ctx.lineTo(x + w * 0.42, y + w * 0.12);
+    ctx.lineTo(x + w * 0.3, y + w * 0.2);
+    ctx.lineTo(x + w * 0.12, y + w * 0.38);
+    ctx.lineTo(x + w * 0.02, y + w * 0.3);
+    ctx.lineTo(x - w * 0.08, y + w * 0.46);
+    ctx.lineTo(x - w * 0.2, y + w * 0.24);
+    ctx.lineTo(x - w * 0.36, y + w * 0.16);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#9cc28f';
-    ctx.globalAlpha = 0.5;
-    ctx.fillRect(x - w / 2, y - 3, w, 4);
+    ctx.fillStyle = '#a6cf95';
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w / 2, 5, 0, Math.PI, 0);
+    ctx.fill();
+    // A few trees on top.
+    ctx.fillStyle = '#7fae76';
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.arc(x + i * w * 0.22, y - 6 - (i === 0 ? 3 : 0), 5 + (i === 0 ? 2 : 0), 0, Math.PI * 2);
+      ctx.fill();
+    }
     // A tiny lighthouse or hut on some far islands.
     if (tint > 0.35) {
       ctx.fillStyle = '#6c8bad';

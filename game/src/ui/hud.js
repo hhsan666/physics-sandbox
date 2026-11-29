@@ -26,6 +26,15 @@ export function drawContractCard(ctx, contract, client, line, opts = {}) {
   text(ctx, `${client.name} · ${client.title}`, x + 76, y + 47, 11, 'rgba(251,243,228,0.8)', 700, 'left', 'top');
   if (Number.isFinite(contract.budget)) text(ctx, `Budget $${contract.budget.toLocaleString('en-US')}`, x + 76, y + 61, 10, BRASS, 800, 'left', 'top');
   else text(ctx, 'Unlimited budget · every part', x + 76, y + 61, 10, BRASS, 800, 'left', 'top');
+  if (opts.attempt) {
+    const tag = `ATTEMPT ${opts.attempt}`;
+    ctx.font = headFont(10);
+    const tw = ctx.measureText(tag).width + 14;
+    roundRect(ctx, x + w - tw - 8, y + 8, tw, 18, 6);
+    ctx.fillStyle = BRASS;
+    ctx.fill();
+    text(ctx, tag, x + w - 8 - tw / 2, y + 21, 10, INK, 900, 'center');
+  }
   if (line) speechBubble(ctx, x + 76, y + 82, opts.bubbleWidth ?? 268, `“${line}”`, opts.bubbleSize ?? 12);
 }
 
@@ -168,23 +177,25 @@ export function drawCensus(ctx, counts, x = 862, y = 116, opts = {}) {
   return h;
 }
 
-/** Swatches of every material the contract uses, with its pull limit. */
+/** Swatches of every material the contract uses, with its pull limit, in two columns. */
 export function drawLegend(ctx, tools, x = 862, y = 250) {
   const mats = tools.filter((t) => MATERIALS[t] || NODE_PARTS[t]);
   const w = 152;
-  const h = 28 + mats.length * 17 + 22;
-  panel(ctx, x, y, w, h, 'MATERIALS');
+  const rows = Math.ceil(mats.length / 2);
+  const h = 28 + rows * 26 + 22;
+  panel(ctx, x, y, w, h, 'MATERIALS · kN LIMIT');
   mats.forEach((id, i) => {
     const info = toolInfo(id);
-    const ry = y + 26 + i * 17;
+    const cx = x + 8 + (i % 2) * 72;
+    const ry = y + 24 + Math.floor(i / 2) * 26;
     ctx.fillStyle = INK;
-    ctx.fillRect(x + 9, ry + 1, 24, 10);
+    ctx.fillRect(cx, ry + 2, 22, 10);
     ctx.fillStyle = info.color;
-    ctx.fillRect(x + 11, ry + 3, 20, 6);
-    text(ctx, info.short, x + 39, ry + 10, 10, PAPER, 800);
+    ctx.fillRect(cx + 2, ry + 4, 18, 6);
+    text(ctx, info.short.length > 6 ? info.short.slice(0, 6) : info.short, cx + 26, ry + 11, 9, PAPER, 800);
     const m = MATERIALS[id];
-    const spec = m ? (m.rope ? `${Math.round(m.tension / 1000)} kN pull` : m.thrust ? `${(m.thrust / 1000).toFixed(1)} kN` : `${Math.round(m.tension / 1000)} kN`) : priceLabel(id);
-    text(ctx, spec, x + w - 9, ry + 10, 9, 'rgba(251,243,228,0.7)', 700, 'right');
+    const spec = m ? (m.rope ? `${Math.round(m.tension / 1000)} pull` : m.thrust ? `${(m.thrust / 1000).toFixed(1)} push` : `${Math.round(m.tension / 1000)}/${Math.round(m.compression / 1000)}`) : priceLabel(id);
+    text(ctx, spec, cx + 26, ry + 22, 8, 'rgba(251,243,228,0.72)', 700);
   });
   // Stress ramp.
   const ry = y + h - 18;
@@ -196,6 +207,80 @@ export function drawLegend(ctx, tools, x = 862, y = 250) {
   text(ctx, 'calm', x + 10, ry + 16, 8, 'rgba(251,243,228,0.7)', 700);
   text(ctx, 'limit', x + w - 10, ry + 16, 8, 'rgba(251,243,228,0.7)', 700, 'right');
   return h;
+}
+
+/** The payload's state machine as a strip of chips, the current state raised and marked NOW. */
+export function drawStateStrip(ctx, machine, x = 10, y = 508) {
+  ctx.font = headFont(10);
+  const label = `${machine.label} STATE`;
+  const labelW = ctx.measureText(label).width + 16;
+  const chipW = machine.states.map((s) => {
+    ctx.font = headFont(10);
+    return ctx.measureText(s).width + 18;
+  });
+  const w = labelW + chipW.reduce((a, b) => a + b + 4, 0) + 8;
+  panel(ctx, x, y, w, 30, null, { radius: 8 });
+  text(ctx, label, x + 9, y + 19, 10, BRASS, 900);
+  let cx = x + labelW;
+  machine.states.forEach((s, i) => {
+    const cur = s === machine.current;
+    const bad = ['FALLING', 'LOST', 'TOPPLED', 'LEANING', 'TIPPING'].includes(s);
+    const good = ['ARRIVED', 'HELD'].includes(s);
+    roundRect(ctx, cx, y + (cur ? 3 : 6), chipW[i], cur ? 24 : 18, 6);
+    ctx.fillStyle = cur ? (bad ? '#ff6a4a' : good ? '#7dffa8' : '#ffcf5a') : 'rgba(251,243,228,0.1)';
+    ctx.fill();
+    if (cur) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    text(ctx, s, cx + chipW[i] / 2, y + 19, cur ? 10 : 9, cur ? INK : 'rgba(251,243,228,0.7)', 900, 'center');
+    cx += chipW[i] + 4;
+  });
+  return w;
+}
+
+/** The last seconds of peak stress as a live strip chart, with every snap marked. */
+export function drawStressSparkline(ctx, run, x = 862, y = 250, w = 152, h = 84) {
+  panel(ctx, x, y, w, h, 'LIVE STRESS');
+  const window = 8;
+  const t1 = Math.max(window, run.time);
+  const t0 = t1 - window;
+  const px = (t) => x + 8 + ((w - 16) * (t - t0)) / window;
+  const py = (s) => y + h - 10 - (h - 34) * Math.min(1.2, s) / 1.2;
+  ctx.strokeStyle = 'rgba(231,60,60,0.8)';
+  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 8, py(1));
+  ctx.lineTo(x + w - 8, py(1));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const pts = run.timeline.filter((s) => s.t >= t0);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    ctx.strokeStyle = stressColor((a.peak + b.peak) / 2);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(px(a.t), py(a.peak));
+    ctx.lineTo(px(b.t), py(b.peak));
+    ctx.stroke();
+  }
+  for (const e of run.world.fracture.events) {
+    if (e.stub || e.time < t0) continue;
+    const ex = px(e.time);
+    ctx.strokeStyle = '#ff5a4a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ex - 3, py(1.12) - 3);
+    ctx.lineTo(ex + 3, py(1.12) + 3);
+    ctx.moveTo(ex + 3, py(1.12) - 3);
+    ctx.lineTo(ex - 3, py(1.12) + 3);
+    ctx.stroke();
+  }
+  const now = pts.at(-1)?.peak ?? 0;
+  text(ctx, `${Math.round(now * 100)}%`, x + w - 9, y + 17, 12, stressColor(now), 900, 'right');
 }
 
 export function drawSimStats(ctx, stats, extra = '', y = 540) {

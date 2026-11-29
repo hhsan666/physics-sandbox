@@ -71,5 +71,7 @@ export class WheelState {
     this.targetSpin = targetSpin;
     this.motorOn = torque > 0;
     this.grounded = false;
+    this.load = 0; // smoothed contact force in newtons, for the force overlay
+    this.loadSum = 0;
   }
 }

@@ -43,6 +43,26 @@ function stepRun(app, frames) {
   }
 }
 
+/** A first try at Teacup: a low, cheap truss that buckles early. */
+export function firstTryTeacup(contract) {
+  const bp = Blueprint.fromContract(contract);
+  const left = warrenTruss(bp, 0, 8, 3, 1.0, 'road', 'wood', 'wood');
+  const right = warrenTruss(bp, 8, 16, 3, 1.0, 'road', 'wood', 'wood');
+  bp.addMember(left.top.at(-1).id, right.top[0].id, 'wood');
+  return bp;
+}
+
+/** Play one whole test of a design through to its results, taking `choice` at a Crisis Call. */
+function playAttempt(app, contract, design, choice = 'brace') {
+  app.enterBuild(contract, design);
+  app.enterTest();
+  let guard = 0;
+  while (!app.run.finished && guard++ < 3600) {
+    stepRun(app, 1);
+    if (app.run.crisis.active) app.run.crisis.choose(choice);
+  }
+}
+
 function seedLedger(app, records, unlocked, upgrades = []) {
   app.ledger.data.records = records;
   app.ledger.data.unlocked = unlocked;
@@ -59,6 +79,8 @@ export function setupShot(app, name, params) {
   if (name === 'cover') {
     seedLedger(app, ledgerRecords, 4, ['rivets']);
     const c = contractById('teacup');
+    // Attempt 1 buckled early; attempt 2 is a taller truss with a rope to the pillar.
+    playAttempt(app, c, firstTryTeacup(c), 'brace');
     app.enterBuild(c, riskyTeacup(c));
     app.enterTest();
     // Run until the Crisis Call opens, then let the collapse play on in its slow-motion window.
@@ -72,33 +94,24 @@ export function setupShot(app, name, params) {
   } else if (name === 'build') {
     seedLedger(app, ledgerRecords, 4, ['rivets']);
     const c = contractById('teacup');
-    const bp = sampleBlueprint(c);
-    // Take the design back a few steps so it reads as work in progress.
-    const keep = bp.members.slice(0, bp.members.length - 5);
-    bp.members = keep;
-    bp.pruneLooseNodes();
+    // The last test collapsed: its heat map and snap marks lie over the design while the
+    // apprentice clamps a steel strut from the pillar to the deck node that failed.
+    playAttempt(app, c, riskyTeacup(c), 'brace');
+    const bp = riskyTeacup(c);
     app.enterBuild(c, bp);
     app.editor.selectTool('steel');
-    const from = bp.nodeNear(10.5, 2, 0.1) ?? bp.nodes.at(-1);
+    const from = bp.nodeNear(8.7, -4.2, 0.05);
     app.editor.start = { id: from.id, x: from.x, y: from.y };
-    const cam = app.camera;
-    const px = cam.sx(13);
-    const py = cam.sy(2);
     app.input = null;
-    const w = cam.toWorld(px, py);
-    app.editor.pointer(w.x, w.y);
+    const target = bp.nodeNear(10.67, 0, 0.05) ?? bp.nodeNear(8, 0, 0.05);
+    app.editor.pointer(target.x, target.y);
     app.line = null;
   } else if (name === 'results') {
-    // A first attempt at Teacup, before any guild upgrade: the trusses crack but the wagon makes it.
+    // Teacup before any guild upgrade: attempt 1 fell, attempt 2 cracks but the wagon makes it.
     seedLedger(app, { 'gull-gap': ledgerRecords['gull-gap'] }, 2, []);
     const c = contractById('teacup');
-    app.enterBuild(c, apprenticeTeacup(c));
-    app.enterTest();
-    let guard = 0;
-    while (!app.run.finished && guard++ < 3000) {
-      stepRun(app, 1);
-      if (app.run.crisis.active) app.run.crisis.choose(params.get('choice') ?? 'throttle');
-    }
+    playAttempt(app, c, riskyTeacup(c), 'brace');
+    playAttempt(app, c, apprenticeTeacup(c), params.get('choice') ?? 'throttle');
     if (app.results && app.results.offer.length) app.results.picked = app.results.offer[0].id;
   } else if (name === 'title') {
     seedLedger(app, ledgerRecords, 4, ['rivets', 'bamboo']);

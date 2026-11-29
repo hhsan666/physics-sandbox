@@ -8,15 +8,15 @@ import { MATERIALS } from './materials.js';
 /** Vehicle catalogue: dimensions in metres, masses in kilograms, speed in metres per second. */
 export const VEHICLES = {
   ferryTram: {
-    name: 'Ferry Tram', length: 3.2, height: 0.9, wheelRadius: 0.45, wheels: 2, chassisMass: 420,
+    key: 'ferryTram', name: 'Ferry Tram', length: 3.2, height: 0.9, wheelRadius: 0.45, wheels: 2, chassisMass: 420,
     wheelMass: 50, torque: 1100, speed: 3.6, crates: 2, crateMass: 70, paint: '#2f7f8f', trim: '#f2c14e',
   },
   teaTram: {
-    name: 'Kettle Wagon', length: 3.8, height: 0.95, wheelRadius: 0.45, wheels: 3, chassisMass: 520,
+    key: 'teaTram', name: 'Kettle Wagon', length: 3.8, height: 0.95, wheelRadius: 0.45, wheels: 3, chassisMass: 520,
     wheelMass: 50, torque: 1100, speed: 3.6, crates: 3, crateMass: 80, paint: '#8a3b5c', trim: '#f6d38a',
   },
   ironEngine: {
-    name: 'Ironhorn Engine', length: 4.4, height: 1.2, wheelRadius: 0.55, wheels: 3, chassisMass: 1300,
+    key: 'ironEngine', name: 'Ironhorn Engine', length: 4.4, height: 1.2, wheelRadius: 0.55, wheels: 3, chassisMass: 1300,
     wheelMass: 70, torque: 2600, speed: 3.2, crates: 2, crateMass: 120, paint: '#30343f', trim: '#e0663a',
   },
 };

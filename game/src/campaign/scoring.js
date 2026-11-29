@@ -46,6 +46,55 @@ export function evaluateGoals(contract, summary, cost) {
   });
 }
 
+/** Goals as the HUD shows them during a test: met, failed or still pending, with a live reading. */
+export function liveGoals(contract, run, cost) {
+  const ended = run && (run.state === 'won' || run.state === 'lost');
+  const won = run?.state === 'won';
+  return contract.stars.map((g) => {
+    let state = 'pending';
+    let detail = '';
+    switch (g.id) {
+      case 'deliver':
+      case 'cargo': {
+        const aboard = run?.rig.vehicle ? run.rig.vehicle.crates.length - run.cratesLost : 0;
+        detail = g.crates > 0 ? `${aboard} aboard` : '';
+        if (ended) state = won && aboard >= g.crates ? 'met' : 'failed';
+        else if (aboard < g.crates) state = 'failed';
+        break;
+      }
+      case 'budget':
+        state = cost <= g.limit ? 'met' : 'failed';
+        detail = `$${cost.toLocaleString('en-US')}`;
+        break;
+      case 'stress':
+        detail = `peak ${Math.round((run?.peakStress ?? 0) * 100)}%`;
+        state = (run?.peakStress ?? 0) >= g.limit ? 'failed' : ended ? (won ? 'met' : 'failed') : 'pending';
+        break;
+      case 'hold':
+        detail = `${(run?.holdTime ?? 0).toFixed(1)} / ${contract.holdSeconds} s`;
+        if (ended) state = won ? 'met' : 'failed';
+        break;
+      case 'sway':
+        detail = `${(run?.maxSway ?? 0).toFixed(2)} m`;
+        state = (run?.maxSway ?? 0) >= g.limit ? 'failed' : ended ? (won ? 'met' : 'failed') : 'pending';
+        break;
+      case 'land':
+        detail = `${(run?.maxDistance ?? 0).toFixed(1)} m`;
+        if (ended) state = won ? 'met' : 'failed';
+        break;
+      case 'intact': {
+        const n = run ? run.world.fracture.events.filter((e) => !e.stub).length : 0;
+        detail = `${n} snapped`;
+        state = n > 0 ? 'failed' : ended ? (won ? 'met' : 'failed') : 'pending';
+        break;
+      }
+      default:
+        break;
+    }
+    return { ...g, state, detail };
+  });
+}
+
 export function scoreRun(contract, summary, cost) {
   const goals = evaluateGoals(contract, summary, cost);
   const passed = goals[0].met;
@@ -54,7 +103,10 @@ export function scoreRun(contract, summary, cost) {
   if (passed) rows.push({ label: contract.kind === 'tower' ? 'Lamp held' : contract.kind === 'flight' ? 'Probe landed' : 'Delivery', points: 1000 });
   else rows.push({ label: 'Contract failed', points: 0 });
   if (summary.crates > 0) rows.push({ label: `Cargo ${summary.delivered}/${summary.crates}`, points: summary.delivered * 150 });
-  if (contract.kind === 'flight') rows.push({ label: `Distance ${summary.distance.toFixed(1)} m`, points: Math.round(summary.distance * 12) });
+  if (contract.kind === 'flight') {
+    const reach = Math.min(summary.distance, contract.goalX - contract.mounts[0].x);
+    rows.push({ label: `Distance ${summary.distance.toFixed(1)} m`, points: Math.round(Math.max(0, reach) * 12) });
+  }
   if (Number.isFinite(contract.budget)) rows.push({ label: `Budget left $${Math.max(0, contract.budget - cost)}`, points: passed ? Math.round(Math.max(0, contract.budget - cost) * 0.5) : 0 });
   const margin = Math.max(0, 1 - summary.peakStress);
   rows.push({ label: `Stress margin ${Math.round(margin * 100)}%`, points: passed ? Math.round(margin * 400) : 0 });

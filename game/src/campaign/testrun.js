@@ -132,9 +132,9 @@ export class TestRun {
       if (this.trail.length === 0 || this.time - this.trail.at(-1).t > 0.05) this.trail.push({ x: pod.x, y: pod.y, t: this.time });
       if (this.trail.length > 240) this.trail.shift();
       if (this.state === 'running') {
-        const speed = Math.hypot(rig.mounts.pod[0].vx, rig.mounts.pod[0].vy);
-        if (pod.x >= c.goalX && pod.y > -3 && speed < 1.5) this.win('landed');
+        if (pod.x >= c.goalX && pod.y > -3) this.win('landed');
         else if (pod.y < -8) this.lose('fell');
+        else if (pod.y > 26 || pod.x > c.goalX + 30) this.lose('drifted off');
         else if (this.time > 30) this.lose('stuck');
       }
     }

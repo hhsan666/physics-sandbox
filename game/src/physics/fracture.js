@@ -44,6 +44,8 @@ export class FractureMonitor {
     let peak = 0;
     for (const j of this.world.joints) {
       if (j.broken) continue;
+      // A stub keeps the stress it snapped at: the broken halves stay red as a record of the failure.
+      if (j.stub) continue;
       const f = j.force;
       const limit = f >= 0 ? j.tensionLimit : j.compressionLimit;
       const ratio = limit === Infinity ? 0 : Math.abs(f) / limit;
@@ -114,7 +116,7 @@ export function splitIntoStubs(world, j) {
       stub: true, breakable: false, body: j.body, memberId: j.memberId, surface: j.surface,
       strength: j.tensionLimit / j.material.tension,
     });
-    stub.stress = Math.min(1, j.stress);
+    stub.stress = Math.max(0.95, Math.min(1, j.stress));
     world.addJoint(stub);
     pieces.push(stub);
   }

@@ -98,7 +98,7 @@ export const CONTRACTS = [
     mounts: [{ x: -5.5, y: 0.75, kind: 'pod', mass: 55 }, { x: -4, y: 0.75, kind: 'pod', mass: 55 }],
     goalX: 29, budget: 1400, tools: ['wood', 'steel', 'rope', 'wheel', 'balloon', 'thruster'],
     stars: [
-      { id: 'land', text: 'Probe lands on Far Shelf' },
+      { id: 'land', text: 'Probe reaches Far Shelf' },
       { id: 'budget', text: 'Spend at most $1,000', limit: 1000 },
       { id: 'intact', text: 'No member snaps', limit: 0 },
     ],

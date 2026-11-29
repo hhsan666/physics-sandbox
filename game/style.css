@@ -1,0 +1,28 @@
+/* The page is only a frame for the canvas: letterboxed, centred, ink-dark around it. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #120e16;
+  overflow: hidden;
+}
+
+#frame {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#stage {
+  display: block;
+  cursor: crosshair;
+  image-rendering: auto;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+}
+
+#noscript {
+  color: #fbf3e4;
+  font: 600 16px system-ui, sans-serif;
+}

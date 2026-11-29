@@ -75,6 +75,7 @@ export function assembleRig(contract, blueprint, upgrades = new Set()) {
       bag.lift = spec.lift;
       bag.radius = spec.radius * 0.8;
       bag.drag = 0.9;
+      bag.airDrag = 28;
       bag.tag = 'balloon';
       const tether = world.connect(p, bag, MATERIALS.rope, { body: 0, strength: strengthBonus('rope', upgrades) });
       balloons.push({ bag, tether, node: p, popped: false });

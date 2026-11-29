@@ -50,10 +50,10 @@ export const MATERIALS = {
   thruster: {
     id: 'thruster', name: 'Ember Thruster', short: 'THRUSTER', key: '9',
     density: 20, ea: 1.2e6, tension: 30000, compression: 26000, maxStrain: 0.2,
-    maxLength: 1.6, minLength: 0.8, costPerMetre: 0, flatCost: 160, thrust: 5200, fuel: 5.0,
+    maxLength: 1.6, minLength: 0.8, costPerMetre: 0, flatCost: 160, thrust: 1500, fuel: 4.0,
     splits: false, rope: false, surface: false,
     color: '#d0602a', light: '#ffb35c', dark: '#5a2410', sound: 'metal',
-    blurb: 'Pushes along its length for 5 s of fuel.',
+    blurb: 'Pushes 1.5 kN along its length for 4 s.',
   },
 };
 
@@ -66,8 +66,8 @@ export const NODE_PARTS = {
   },
   balloon: {
     id: 'balloon', name: 'Puffcap Balloon', short: 'BALLOON', key: '8', cost: 90,
-    radius: 0.95, mass: 3, lift: 1650, tether: 2.6, ropeMaterial: 'rope',
-    color: '#f2a03d', light: '#ffd27a', blurb: 'Lifts 165 kg. Pops if yanked.',
+    radius: 0.95, mass: 3, lift: 1200, tether: 2.6, ropeMaterial: 'rope',
+    color: '#f2a03d', light: '#ffd27a', blurb: 'Lifts 120 kg, less up high.',
   },
 };
 

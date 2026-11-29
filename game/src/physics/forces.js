@@ -34,6 +34,11 @@ export class GustField {
   }
 }
 
+/** Thinner air: a balloon's lift fades from full at 7 m up to nothing at 13 m. */
+export function liftFalloff(y) {
+  return Math.max(0, Math.min(1, (13 - y) / 6));
+}
+
 /** Integrate gravity, lift, wind, accumulated forces and drag into each particle's velocity. */
 export function integrateForces(world, h) {
   const g = world.gravity;
@@ -43,8 +48,13 @@ export function integrateForces(world, h) {
     const p = world.particles[i];
     if (p.invMass === 0 || !p.alive) continue;
     let fx = p.fx;
-    let fy = p.fy + p.lift;
+    let fy = p.fy + (p.lift > 0 ? p.lift * liftFalloff(p.y) : 0);
     if (gust && gust.strength > 0) fx += gust.forceAt(t, p.y) * (p.kind === 'balloon' ? 3 : 1);
+    if (p.airDrag > 0) {
+      // Bluff bodies (balloons) feel drag as a force, not a per-kilogram fade.
+      fx -= p.airDrag * p.vx;
+      fy -= p.airDrag * p.vy;
+    }
     p.vx += fx * p.invMass * h;
     p.vy += (fy * p.invMass - g) * h;
     const drag = 1 - Math.min(0.5, p.drag * h);

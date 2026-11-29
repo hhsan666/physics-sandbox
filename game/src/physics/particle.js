@@ -30,6 +30,7 @@ export class Particle {
     this.pinned = false;
     this.lift = 0; // constant upward force in newtons (balloons)
     this.drag = 0.02; // linear air drag per second
+    this.airDrag = 0; // drag force per m/s for bluff bodies such as balloons
     this.fx = 0; // external force accumulated for the next step
     this.fy = 0;
     this.wheel = null; // WheelState when this particle is a wheel hub

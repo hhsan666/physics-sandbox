@@ -4,7 +4,7 @@
 
 import { INK, PAPER, bodyFont, headFont, stressColor } from './palette.js';
 
-const MAX_TAGS = 3;
+const MAX_TAGS = 2;
 
 /** The part of the screen the HUD panels leave clear: tags are only placed where they can be read. */
 const CLEAR = { x0: 330, x1: 850, y0: 120, y1: 458 };
@@ -25,7 +25,7 @@ function vehicleBox(cam, vehicle) {
 
 export function drawForceOverlay(ctx, cam, rig, opts = {}) {
   const members = rig.memberList.filter((j) => {
-    if (j.broken || j.stub || j.stress < 0.3 || !Number.isFinite(j.force)) return false;
+    if (j.broken || j.stub || j.stress < 0.5 || !Number.isFinite(j.force)) return false;
     return onClearScreen(cam.sx(j.midX()), cam.sy(j.midY()));
   });
   members.sort((a, b) => b.stress - a.stress);

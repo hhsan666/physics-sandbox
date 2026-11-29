@@ -130,8 +130,8 @@ export function scoreRun(contract, summary, cost) {
   const rows = [];
   const passLabel = { tower: 'Load held', flight: 'Payload arrived', demolition: 'Building down' };
   if (passed) rows.push({ label: passLabel[contract.kind] ?? 'Delivery', points: 1000 });
-  if (contract.kind === 'demolition' && summary.bestChain > 1) rows.push({ label: `Chain reaction ×${summary.bestChain}`, points: summary.bestChain * 40 });
   else rows.push({ label: 'Contract failed', points: 0 });
+  if (passed && contract.kind === 'demolition' && summary.bestChain > 1) rows.push({ label: `Chain reaction ×${summary.bestChain}`, points: summary.bestChain * 40 });
   if (summary.crates > 0) rows.push({ label: `Cargo ${summary.delivered}/${summary.crates}`, points: summary.delivered * 150 });
   if (contract.kind === 'flight') {
     const reach = Math.min(summary.distance, contract.goalX - contract.mounts[0].x);

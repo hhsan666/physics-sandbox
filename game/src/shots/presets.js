@@ -1,125 +1,108 @@
-// Screenshot scenes. index.html?shot=<name> puts the game into one exact state of its own code
-// and renders a single frame: the same seed, the same design and the same number of fixed
-// physics steps every time, so the shots in screenshots/ can be taken again byte for byte.
-//   cover    a test mid-collapse, with the Crisis Call open
-//   build    the blueprint editor mid-design, a member being placed
-//   results  the results screen after a passed test with snaps on its chart
-//   title    the title screen and campaign map
+// Screenshot scenes. index.html?shot=<name> starts the game fresh and plays it with a script of
+// ordinary input (keys, clicks on the 0.5 m blueprint grid, wheel notches) at 60 frames a second,
+// then draws the frame the script ends on. Every design here is drawn member by member the way a
+// player draws it, so each scene can be reached by hand with the same keys and clicks.
+//   cover    Ashfall Span in Cinder Reach: the Crisis Call open as the iron truss snaps in a chain
+//   build    Teacup Viaduct after a collapse: last test's heat and snaps, a steel strut being placed
+//   results  a later attempt that cracks but delivers every crate, with an upgrade picked
+//   title    the title screen after three contracts
 
-import { Blueprint } from '../build/blueprint.js';
-import { contractById } from '../campaign/contracts.js';
-import { sampleBlueprint, warrenTruss } from '../campaign/designs.js';
-import { STEP_SECONDS } from '../physics/world.js';
+import { ShotPlayer, warrenMembers } from './replay.js';
 
-/** A cheaper Teacup design an apprentice might try: no knee braces, wood throughout. */
-export function riskyTeacup(contract) {
-  const bp = Blueprint.fromContract(contract);
-  const left = warrenTruss(bp, 0, 8, 3, 1.75, 'road', 'wood', 'wood');
-  const right = warrenTruss(bp, 8, 16, 3, 1.75, 'road', 'wood', 'wood');
-  bp.addMember(left.top.at(-1).id, right.top[0].id, 'wood');
-  const pillar = bp.nodeNear(7.3, -4.2, 0.05);
-  bp.addMember(pillar.id, left.bottom.at(-1).id, 'rope');
-  return bp;
+/** Gull Gap by hand: five 2 m panels, 2.5 m deep, all wood on a plank road. */
+const GULL_GAP = warrenMembers(0, 10, 5, 2.5);
+/** Teacup, a first try: a shallow 1 m truss over the whole 16 m. */
+const TEACUP_FIRST = warrenMembers(0, 16, 8, 1);
+/** Teacup, attempt two: 2.5 m deep, with rope stays from both pillar anchors to mid-deck. */
+const TEACUP_ROPED = [...warrenMembers(0, 16, 8, 2.5), [[7.3, -4.2], [8, 0], 'rope'], [[8.7, -4.2], [8, 0], 'rope']];
+/** Teacup, the one that holds: 1.5 m deep, a steel strut from the east pillar, a rope from the west. */
+const TEACUP_STRUT = [...warrenMembers(0, 16, 8, 1.5), [[8.7, -4.2], [10, 0], 'steel'], [[7.3, -4.2], [8, 0], 'rope']];
+
+/** Ashfall Span, a heavy try: 3 m iron-and-steel truss with rope stays from all four pillar anchors. */
+const ASHFALL_HEAVY = [
+  ...warrenMembers(0, 20, 10, 3, 'ironroad', 'steel', 'steel'),
+  [[6.5, -3.5], [6, 0], 'rope'], [[7.5, -3.5], [8, 0], 'rope'], [[12.5, -3.5], [12, 0], 'rope'], [[13.5, -3.5], [14, 0], 'rope'],
+];
+
+/** Pass a contract with the guild's sample design (K), answering any Crisis Call with a brace. */
+function passWithSample(p) {
+  p.key('KeyK');
+  p.testToResults('Digit1');
+  p.frames(20);
+  p.key('KeyN');
+  p.frames(10);
 }
 
-/** A braced Teacup design that survives on a gamble: low trusses with knee braces to the pillar. */
-export function apprenticeTeacup(contract) {
-  const bp = Blueprint.fromContract(contract);
-  const left = warrenTruss(bp, 0, 8, 3, 1.5, 'road', 'wood', 'wood');
-  const right = warrenTruss(bp, 8, 16, 3, 1.5, 'road', 'wood', 'wood');
-  bp.addMember(left.top.at(-1).id, right.top[0].id, 'wood');
-  bp.addMember(bp.nodeNear(7.3, -4.2, 0.05).id, left.bottom.at(-1).id, 'wood');
-  bp.addMember(bp.nodeNear(8.7, -4.2, 0.05).id, left.bottom.at(-1).id, 'wood');
-  return bp;
+function playGullGap(p, pickFirstUpgrade) {
+  p.frames(30);
+  p.key('KeyC');
+  p.frames(10);
+  p.drawMembers(GULL_GAP);
+  p.testToResults('Digit1');
+  p.frames(20);
+  if (pickFirstUpgrade) p.key('Digit1');
+  p.key('KeyN');
+  p.frames(10);
 }
 
-function stepRun(app, frames) {
-  for (let i = 0; i < frames && !app.run.finished; i++) {
-    app.run.step();
-    app.tickEffects();
-    app.effects.update(STEP_SECONDS);
-    app.followAction();
-    app.camera.updateShake(app.frame++);
-  }
+function redraw(p, members) {
+  p.key('KeyE');
+  p.frames(5);
+  p.clickButton('build:clear');
+  p.drawMembers(members);
 }
 
-/** A first try at Teacup: a low, cheap truss that buckles early. */
-export function firstTryTeacup(contract) {
-  const bp = Blueprint.fromContract(contract);
-  const left = warrenTruss(bp, 0, 8, 3, 1.0, 'road', 'wood', 'wood');
-  const right = warrenTruss(bp, 8, 16, 3, 1.0, 'road', 'wood', 'wood');
-  bp.addMember(left.top.at(-1).id, right.top[0].id, 'wood');
-  return bp;
-}
-
-/** Play one whole test of a design through to its results, taking `choice` at a Crisis Call. */
-function playAttempt(app, contract, design, choice = 'brace') {
-  app.enterBuild(contract, design);
-  app.enterTest();
-  let guard = 0;
-  while (!app.run.finished && guard++ < 3600) {
-    stepRun(app, 1);
-    if (app.run.crisis.active) app.run.crisis.choose(choice);
-  }
-}
-
-function seedLedger(app, records, unlocked, upgrades = []) {
-  app.ledger.data.records = records;
-  app.ledger.data.unlocked = unlocked;
-  app.ledger.data.upgrades = upgrades;
-}
-
-export function setupShot(app, name, params) {
-  app.time = 12.5;
-  const ledgerRecords = {
-    'gull-gap': { stars: 3, score: 1712, grade: 'A', cost: 712 },
-    teacup: { stars: 2, score: 1488, grade: 'B', cost: 1405 },
-    gullpoint: { stars: 1, score: 1102, grade: 'C', cost: 1310 },
-  };
+export function setupShot(app, name) {
+  const p = new ShotPlayer(app);
   if (name === 'cover') {
-    seedLedger(app, ledgerRecords, 4, ['rivets']);
-    const c = contractById('teacup');
-    // Attempt 1 buckled early; attempt 2 is a taller truss with a rope to the pillar.
-    playAttempt(app, c, firstTryTeacup(c), 'brace');
-    app.enterBuild(c, riskyTeacup(c));
-    app.enterTest();
-    // Run until the Crisis Call opens, then let the collapse play on in its slow-motion window.
-    let guard = 0;
-    while (!app.run.crisis.active && !app.run.finished && guard++ < 1200) stepRun(app, 1);
-    // The player has zoomed in on the failing span (mouse wheel in a test).
-    app.viewZoom = Number(params.get('zoom') ?? 1.55);
-    const extra = Number(params.get('after') ?? 42);
-    stepRun(app, extra);
-    if (app.run.crisis.active) app.run.crisis.active.waited = Math.min(6.5, (extra * STEP_SECONDS) / 0.1);
+    // The whole first world and the demolition by the book, then Ashfall Span by hand: the
+    // Ironhorn engine is out on the span when the Crisis Call comes and the steel starts to go.
+    playGullGap(p, false);
+    for (let i = 0; i < 5; i++) passWithSample(p);
+    p.drawMembers(ASHFALL_HEAVY);
+    p.key('Space');
+    p.wheel(-1, 4); // zoom in on the span, four wheel notches
+    p.until((a) => a.run?.crisis.active || a.screen !== 'test', 60 * 30);
+    p.frames(330); // 5.5 s into the call: time crawls while the truss gives way
   } else if (name === 'build') {
-    seedLedger(app, ledgerRecords, 4, ['rivets']);
-    const c = contractById('teacup');
-    // The last test collapsed: its heat map and snap marks lie over the design while the
-    // apprentice clamps a steel strut from the pillar to the deck node that failed.
-    playAttempt(app, c, riskyTeacup(c), 'brace');
-    const bp = riskyTeacup(c);
-    app.enterBuild(c, bp);
-    app.editor.selectTool('steel');
-    const from = bp.nodeNear(8.7, -4.2, 0.05);
-    app.editor.start = { id: from.id, x: from.x, y: from.y };
-    app.input = null;
-    const target = bp.nodeNear(10.67, 0, 0.05) ?? bp.nodeNear(8, 0, 0.05);
-    app.editor.pointer(target.x, target.y);
-    app.line = null;
+    // Teacup, after a roped truss collapsed: its heat and snaps over the design, a steel strut
+    // being drawn from the east pillar to the deck node that failed.
+    playGullGap(p, false);
+    p.drawMembers(TEACUP_FIRST);
+    p.testToResults('Digit1');
+    redraw(p, TEACUP_ROPED);
+    p.testToResults(null);
+    p.frames(20);
+    p.key('KeyE');
+    p.frames(5);
+    p.key('Digit2'); // steel
+    p.clickWorld(8.7, -4.2);
+    p.moveWorld(10, 0);
+    p.frames(5);
   } else if (name === 'results') {
-    // Teacup before any guild upgrade: attempt 1 fell, attempt 2 cracks but the wagon makes it.
-    seedLedger(app, { 'gull-gap': ledgerRecords['gull-gap'] }, 2, []);
-    const c = contractById('teacup');
-    playAttempt(app, c, riskyTeacup(c), 'brace');
-    playAttempt(app, c, apprenticeTeacup(c), params.get('choice') ?? 'throttle');
-    if (app.results && app.results.offer.length) app.results.picked = app.results.offer[0].id;
+    playGullGap(p, false);
+    p.drawMembers(TEACUP_ROPED);
+    p.testToResults(null);
+    redraw(p, TEACUP_STRUT);
+    p.testToResults('Digit1', 30);
+    p.frames(40);
+    p.key('Digit1'); // take the first guild upgrade offered
+    p.frames(10);
   } else if (name === 'title') {
-    seedLedger(app, ledgerRecords, 4, ['rivets', 'bamboo']);
-    app.enterTitle();
-    for (let i = 0; i < 260; i++) app.showcase.run.step();
-    app.updateShowcase(0);
-    app.menuIndex = 0;
+    playGullGap(p, true);
+    p.key('KeyK');
+    p.testToResults('Digit1');
+    p.frames(20);
+    p.key('Digit1');
+    p.key('KeyN');
+    p.frames(10);
+    p.key('KeyK');
+    p.testToResults('Digit1');
+    p.frames(20);
+    p.key('KeyM');
+    p.frames(240);
   }
   app.render();
   window.__shotReady = true;
+  window.__shotFrames = p.frameCount;
 }

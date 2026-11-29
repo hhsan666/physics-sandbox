@@ -225,7 +225,8 @@ export class App {
   handleInput() {
     if (!this.input) return;
     for (const ev of this.input.drain()) {
-      if (ev.type === 'click' || ev.type === 'key') this.sound.wake();
+      // A screenshot replay plays silently: audio waits for a real person's first key or click.
+      if ((ev.type === 'click' || ev.type === 'key') && !this.shotMode) this.sound.wake();
       if (ev.type === 'key' && ev.code === 'KeyV') {
         this.sound.toggle();
         continue;
@@ -645,6 +646,6 @@ const canvas = document.getElementById('stage');
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
 const app = new App(canvas, { shot });
-if (shot) setupShot(app, shot, params);
+if (shot) setupShot(app, shot);
 else app.start();
 window.girderGale = app;

@@ -176,6 +176,14 @@ const CINDER = [
     ],
     camera: { x: 10, y: 0.5, zoom: 25 }, build: { minX: -1.5, maxX: 21.5, minY: -8, maxY: 6 },
     wind: 0, seed: 707,
+    lines: {
+      intro: 'Twenty metres of ash and two old pillars. The Ironhorn hauls my coal to the smelter, so build for her weight.',
+      build: 'Planks are for carts. The Ironhorn wants iron under her wheels.',
+      start: 'Steam up! Send her across!',
+      crisis: 'The planks are giving under her! Brace it, quick!',
+      win: 'Coal at the smelter! The furnaces eat tonight.',
+      lose: 'Into the ash with her. We dig her out at dawn.',
+    },
   },
   {
     id: 'ember-bell', index: 8, world: 2, title: 'The Ember Bell', client: 'tolly', kind: 'tower',
@@ -210,6 +218,12 @@ const CINDER = [
     ],
     camera: { x: 9, y: 2, zoom: 24 }, build: { minX: -9, maxX: -1, minY: 0, maxY: 4 },
     wind: 0, seed: 909,
+    lines: {
+      intro: 'Our gauge pod has to go up the ridge and over the crack. Build us a rover, apprentice!',
+      build: 'Big wheels and a long base. The ridge is steeper than it looks.',
+      win: 'Over the crack! Pell owes me another week of chores.',
+      lose: 'It is in the crack. Again! Again!',
+    },
   },
   {
     id: 'kite-courier', index: 10, world: 2, title: 'Kite Courier', client: 'quill', kind: 'flight',
@@ -225,6 +239,10 @@ const CINDER = [
     ],
     camera: { x: 13, y: 3, zoom: 19 }, build: { minX: -9, maxX: -0.5, minY: 0, maxY: 6 },
     wind: 140, windDir: -1, seed: 1010,
+    lines: {
+      intro: 'My sample pod must reach the far rock, thirty-four metres into the headwind. Balloons, thrusters, kites!',
+      build: 'The wind pushes back. Lift first, then thrust.',
+    },
   },
 ];
 for (const c of CONTRACTS) c.world = 1;

@@ -3,6 +3,7 @@
 // carry forward, then retry, edit or move on to the next contract.
 
 import { BRASS, INK, PAPER, bodyFont, headFont } from '../render/palette.js';
+import { linesOf } from '../campaign/clients.js';
 import { drawPortrait } from '../render/portraits.js';
 import { drawRunGraph } from './graph.js';
 import { button, outlinedText, panel, roundRect, speechBubble, stars, text } from './widgets.js';
@@ -39,7 +40,8 @@ export function drawResults(ctx, ui, view) {
   text(ctx, 'GRADE', gx + 48, 146, 11, BRASS, 900, 'center');
   // Client verdict.
   drawPortrait(ctx, client, 676, 82, 78);
-  speechBubble(ctx, 728, 40, 262, `“${won ? client.lines.win : client.lines.lose}”`, 12);
+  const lines = linesOf(contract);
+  speechBubble(ctx, 728, 40, 262, `“${won ? lines.win : lines.lose}”`, 12);
   text(ctx, client.name, 728, 128, 11, BRASS, 800);
 
   // Breakdown.

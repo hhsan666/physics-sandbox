@@ -8,7 +8,7 @@ import { BlueprintEditor } from './build/editor.js';
 import { Blueprint } from './build/blueprint.js';
 import { drawToolbar, toolsFor } from './build/toolbar.js';
 import { CONTRACTS, SANDBOX, contractById, worldOf } from './campaign/contracts.js';
-import { clientOf } from './campaign/clients.js';
+import { clientOf, linesOf } from './campaign/clients.js';
 import { TestRun } from './campaign/testrun.js';
 import { liveGoals, scoreRun } from './campaign/scoring.js';
 import { Ledger } from './campaign/progress.js';
@@ -118,7 +118,7 @@ export class App {
     this.terrainShapes = probe.terrain;
     this.camera.set(contract.camera.x, contract.camera.y, contract.camera.zoom);
     this.camera.offsetY = 18;
-    this.line = clientOf(contract).lines.intro;
+    this.line = linesOf(contract).intro;
     this.rig = null;
     this.run = null;
     this.effects.clear();
@@ -149,8 +149,8 @@ export class App {
     this.slowmo = false;
     this.paused = false;
     this.accumulator = 0;
-    const client = clientOf(contract);
-    this.line = client.lines.start;
+    const lines = linesOf(contract);
+    this.line = lines.start;
     this.run = new TestRun(this.rig, {
       onSnap: (e) => {
         this.effects.snapBurst(e.x, e.y, e.material, e.force);
@@ -165,14 +165,14 @@ export class App {
       },
       onCrisis: () => {
         this.sound.crisis();
-        this.line = client.lines.crisis;
+        this.line = lines.crisis;
       },
       onWin: () => {
-        this.line = client.lines.win;
+        this.line = lines.win;
         this.sound.fanfare(true);
       },
       onLose: () => {
-        this.line = client.lines.lose;
+        this.line = lines.lose;
         this.sound.thud(2);
       },
       onFinish: (summary) => this.enterResults(summary),
@@ -554,7 +554,7 @@ export class App {
       text(ctx, 'glow = peak stress it reached', bx + 80, 352, 9, PAPER, 700, 'center');
     }
     // Client tip bubble.
-    drawTip(ctx, clientOf(c), this.line, ed);
+    drawTip(ctx, clientOf(c), linesOf(c), this.line, ed);
     if (ed.message && this.time - ed.messageTime < 2.5) {
       outlinedText(ctx, ed.message, 512, 512, headFont(18), '#ffcf5a', '#1d1724', 5, 'center', 'middle');
     }
@@ -621,9 +621,9 @@ export class App {
   }
 }
 
-function drawTip(ctx, client, line, ed) {
+function drawTip(ctx, client, lines, line, ed) {
   if (!line) return;
-  const tip = ed.blueprint.members.length === 0 ? line : client.lines.build;
+  const tip = ed.blueprint.members.length === 0 ? line : lines.build;
   ctx.save();
   ctx.globalAlpha = 0.95;
   text(ctx, `${client.name.split(' ')[0]}: “${tip}”`, 512, 540, 12, PAPER, 800, 'center');

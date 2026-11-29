@@ -103,3 +103,8 @@ export const CLIENTS = {
 export function clientOf(contract) {
   return CLIENTS[contract.client] ?? CLIENTS.ada;
 }
+
+/** What the client says on this contract: its own lines where the contract has them. */
+export function linesOf(contract) {
+  return { ...clientOf(contract).lines, ...(contract.lines ?? {}) };
+}

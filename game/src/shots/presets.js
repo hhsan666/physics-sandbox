@@ -2,7 +2,8 @@
 // ordinary input (keys, clicks on the 0.5 m blueprint grid, wheel notches) at 60 frames a second,
 // then draws the frame the script ends on. Every design here is drawn member by member the way a
 // player draws it, so each scene can be reached by hand with the same keys and clicks.
-//   cover    Ashfall Span in Cinder Reach: the Crisis Call open as the engine noses into the span
+//   cover    Ashfall Span in Cinder Reach: the Crisis Call open as the engine noses into the span,
+//            force arrows switched off with F for a clear view
 //   build    Teacup Viaduct after a collapse: last test's heat and snaps, a steel strut being placed
 //   results  a later attempt that cracks but delivers every crate, with an upgrade picked
 //   title    the title screen after three contracts
@@ -65,6 +66,7 @@ export function setupShot(app, name) {
     p.drawMembers(ASHFALL_FIRST);
     p.key('Space');
     p.wheel(-1, 5); // zoom in on the engine, five wheel notches
+    p.key('KeyF'); // force arrows off (F): nothing in front of the engine and the breaking span
     p.until((a) => a.run?.crisis.active || a.screen !== 'test', 60 * 30);
     p.frames(330); // 5.5 s into the call: time crawls while the engine noses down
   } else if (name === 'build') {

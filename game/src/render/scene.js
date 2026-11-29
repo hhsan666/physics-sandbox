@@ -212,7 +212,10 @@ function drawVehicleGhost(ctx, cam, contract) {
   ctx.fillStyle = PAPER;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(`${spec.name.toUpperCase()} STARTS HERE`, x + w / 2, y - h - 3);
+  const label = `${spec.name.toUpperCase()} STARTS HERE`;
+  // Keep the label on screen when the start lies at the edge of the view.
+  const half = ctx.measureText(label).width / 2 + 6;
+  ctx.fillText(label, Math.max(half, Math.min(VIEW_W - half, x + w / 2)), y - h - 3);
   ctx.restore();
 }
 

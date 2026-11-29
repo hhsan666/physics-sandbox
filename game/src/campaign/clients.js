@@ -63,7 +63,7 @@ export const CLIENTS = {
     },
   },
   ada: {
-    id: 'ada', name: 'Guildmaster Ada Ironwhistle', title: 'Head of the Girder & Gale guild', species: 'hare',
+    id: 'ada', name: 'Guildmaster Ada Ironwhistle', title: 'Guild head', species: 'hare',
     coat: '#2c3e50', accent: '#e67e22',
     lines: {
       intro: 'The free yard is yours. Every part, no budget. Break things and learn why.',

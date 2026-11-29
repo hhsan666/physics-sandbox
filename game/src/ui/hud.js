@@ -183,7 +183,7 @@ export function drawLegend(ctx, tools, x = 862, y = 250) {
     ctx.fillRect(x + 11, ry + 3, 20, 6);
     text(ctx, info.short, x + 39, ry + 10, 10, PAPER, 800);
     const m = MATERIALS[id];
-    const spec = m ? (m.rope ? `${Math.round(m.tension / 1000)} kN pull` : m.thrust ? `${(m.thrust / 1000).toFixed(1)} kN thrust` : `${Math.round(m.tension / 1000)} kN`) : priceLabel(id);
+    const spec = m ? (m.rope ? `${Math.round(m.tension / 1000)} kN pull` : m.thrust ? `${(m.thrust / 1000).toFixed(1)} kN` : `${Math.round(m.tension / 1000)} kN`) : priceLabel(id);
     text(ctx, spec, x + w - 9, ry + 10, 9, 'rgba(251,243,228,0.7)', 700, 'right');
   });
   // Stress ramp.

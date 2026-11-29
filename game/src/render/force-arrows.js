@@ -37,7 +37,7 @@ export function drawForceOverlay(ctx, cam, rig, opts = {}) {
   // Fresh snaps: the force each member carried at the instant it broke.
   if (opts.run) {
     const now = opts.run.time;
-    const recent = opts.run.world.fracture.events.filter((e) => !e.stub && now - e.time < 1.6 && onClearScreen(cam.sx(e.x), cam.sy(e.y)));
+    const recent = opts.run.world.fracture.events.filter((e) => !e.stub && Math.abs(e.force) >= 100 && now - e.time < 1.6 && onClearScreen(cam.sx(e.x), cam.sy(e.y)));
     for (const e of recent.slice(-3)) drawSnapForce(ctx, cam, e, placed);
   }
   if (rig.vehicle) {

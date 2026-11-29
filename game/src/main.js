@@ -539,7 +539,7 @@ export class App {
     const counts = ed.blueprint.counts();
     const nMembers = ed.blueprint.members.length;
     const nNodes = ed.blueprint.nodes.length;
-    text(ctx, `${nMembers} members · ${nNodes} nodes · ${ed.blueprint.parts.length} parts`, 1014, 124, 11, PAPER, 800, 'right');
+    outlinedText(ctx, `${nMembers} members · ${nNodes} nodes · ${ed.blueprint.parts.length} parts`, 1014, 124, headFont(11), PAPER, '#1d1724', 3.5, 'right');
     const bx = 1024 - 10 - 160;
     button(ctx, this.ui, 'build:test', bx, 134, 160, 44, '▶ TEST  [SPACE]', { size: 15, fill: '#7dffa8' });
     button(ctx, this.ui, 'build:undo', bx, 186, 76, 30, '↶ UNDO', { size: 11 });

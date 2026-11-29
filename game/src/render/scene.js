@@ -92,7 +92,8 @@ export function drawLastTestBreaks(ctx, cam, last, blueprint = null) {
     });
   };
   ctx.save();
-  last.breaks.filter(nearDesign).slice(0, 8).forEach((e, i) => {
+  const labels = []; // label boxes already drawn: a label that would cover one is left out
+  last.breaks.filter(nearDesign).slice(0, 8).forEach((e) => {
     const x = cam.sx(e.x);
     const y = cam.sy(e.y);
     ctx.strokeStyle = INK;
@@ -106,18 +107,20 @@ export function drawLastTestBreaks(ctx, cam, last, blueprint = null) {
     ctx.strokeStyle = '#ff4a3a';
     ctx.lineWidth = 4;
     ctx.stroke();
-    if (i < 3) {
-      const str = `SNAPPED ${e.time.toFixed(1)}s`;
-      ctx.font = headFont(10);
-      const w = ctx.measureText(str).width + 12;
+    const str = `SNAPPED ${e.time.toFixed(1)}s`;
+    ctx.font = headFont(10);
+    const w = ctx.measureText(str).width + 12;
+    const box = { x0: x + 10, y0: y + 4, x1: x + 10 + w, y1: y + 22 };
+    if (labels.length < 3 && !labels.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) {
+      labels.push(box);
       ctx.fillStyle = 'rgba(160, 20, 20, 0.92)';
       ctx.beginPath();
-      ctx.roundRect(x + 10, y + 4 + i * 2, w, 18, 5);
+      ctx.roundRect(box.x0, box.y0, w, 18, 5);
       ctx.fill();
       ctx.fillStyle = PAPER;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(str, x + 16, y + 13 + i * 2);
+      ctx.fillText(str, x + 16, y + 13);
     }
   });
   ctx.restore();

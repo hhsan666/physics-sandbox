@@ -58,7 +58,9 @@ export class FractureMonitor {
       if (!j.breakable) continue;
       if (ratio > 1) j.overload += dt;
       else j.overload = Math.max(0, j.overload - dt * 0.5);
-      const strained = Math.abs(j.strain()) > j.material.maxStrain;
+      // Stretched past its limit it tears; a rope pushed together only goes slack, it never snaps.
+      const strain = j.strain();
+      const strained = (j.rope ? strain : Math.abs(strain)) > j.material.maxStrain;
       if (j.stress > 1 || ratio > 1.7 || j.overload > 0.07 || strained) pending.push(j);
     }
     this.peakStress = Math.max(this.peakStress, peak);

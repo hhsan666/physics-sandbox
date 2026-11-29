@@ -7,6 +7,7 @@ import { DistanceJoint, dampJoint, sampleJointForce, settleJointForce, solveDist
 import { ContactBuffer, SpatialGrid, TerrainShape, collideParticleSurface, collideParticleTerrain } from './collision.js';
 import { FractureMonitor } from './fracture.js';
 import { applyThrusters, clearForces, integrateForces } from './forces.js';
+import { drivePistons } from './actuators.js';
 import { Particle } from './particle.js';
 import { advanceWheelAngles, driveWheelMotors, resolveRollingContacts } from './wheels.js';
 
@@ -32,6 +33,7 @@ export class PhysicsWorld {
     this.nextParticleId = 1;
     this.killFloor = options.killFloor ?? -40;
     this.thrustersBurning = 0;
+    this.blasts = [];
   }
 
   addTerrain(points, style) {
@@ -78,6 +80,7 @@ export class PhysicsWorld {
     const particles = this.particles;
     const joints = this.joints;
     this.thrustersBurning = applyThrusters(joints, dt);
+    drivePistons(joints, dt);
     for (let s = 0; s < n; s++) {
       integrateForces(this, h);
       for (let i = 0; i < particles.length; i++) {

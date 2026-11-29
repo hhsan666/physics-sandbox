@@ -6,8 +6,16 @@ import { SeededRandom } from '../core/rng.js';
 import { INK, SKY_LOW, SKY_MID, SKY_TOP } from './palette.js';
 import { VIEW_H, VIEW_W } from './camera.js';
 
+/** Sky colours per world: Driftmark's sunset, Cinder Reach's ember dusk. */
+const SKIES = {
+  sky: { top: SKY_TOP, mid: SKY_MID, low: SKY_LOW, floor: '#f3b98c', sun: [255, 244, 214], island: ['#7d9fc0', '#8aa9cc'], cloud: '#fff8ef' },
+  ember: { top: '#2a1d3c', mid: '#7e3b52', low: '#e9824a', floor: '#f2a65a', sun: [255, 196, 140], island: ['#6a4a64', '#7a5672'], cloud: '#f0d6cc' },
+};
+
 export class Backdrop {
-  constructor(seed = 1) {
+  constructor(seed = 1, theme = 'sky') {
+    this.theme = theme;
+    this.sky = SKIES[theme] ?? SKIES.sky;
     const rng = new SeededRandom(seed * 7 + 3);
     this.farIslands = [];
     for (let i = 0; i < 7; i++) {
@@ -23,20 +31,22 @@ export class Backdrop {
   }
 
   draw(ctx, cam, time = 0) {
+    const sk = this.sky;
     const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    g.addColorStop(0, SKY_TOP);
-    g.addColorStop(0.45, SKY_MID);
-    g.addColorStop(0.82, SKY_LOW);
-    g.addColorStop(1, '#f3b98c');
+    g.addColorStop(0, sk.top);
+    g.addColorStop(0.45, sk.mid);
+    g.addColorStop(0.82, sk.low);
+    g.addColorStop(1, sk.floor);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     // Sun and its glow.
     const sx = VIEW_W * 0.8;
     const sy = VIEW_H * 0.3;
+    const [r, gg, b] = sk.sun;
     const glow = ctx.createRadialGradient(sx, sy, 10, sx, sy, 300);
-    glow.addColorStop(0, 'rgba(255, 244, 214, 0.95)');
-    glow.addColorStop(0.18, 'rgba(255, 226, 160, 0.55)');
-    glow.addColorStop(1, 'rgba(255, 210, 150, 0)');
+    glow.addColorStop(0, `rgba(${r}, ${gg}, ${b}, 0.95)`);
+    glow.addColorStop(0.18, `rgba(${r}, ${Math.round(gg * 0.9)}, ${Math.round(b * 0.75)}, 0.55)`);
+    glow.addColorStop(1, `rgba(${r}, ${Math.round(gg * 0.85)}, ${Math.round(b * 0.7)}, 0)`);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.fillStyle = '#fff6dc';
@@ -59,7 +69,7 @@ export class Backdrop {
     ctx.save();
     w *= 0.62;
     ctx.globalAlpha = 0.6;
-    ctx.fillStyle = tint > 0.5 ? '#7d9fc0' : '#8aa9cc';
+    ctx.fillStyle = this.sky.island[tint > 0.5 ? 0 : 1];
     ctx.beginPath();
     ctx.moveTo(x - w / 2, y);
     ctx.lineTo(x + w / 2, y);
@@ -142,7 +152,7 @@ export class Backdrop {
     const rng = new SeededRandom(seed);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#fff8ef';
+    ctx.fillStyle = this.sky.cloud;
     for (let i = 0; i < puffs; i++) {
       const px = x + (i - puffs / 2) * 26 * s + rng.range(-6, 6);
       const py = y + rng.range(-10, 6) * s;
@@ -159,13 +169,14 @@ export class Backdrop {
   drawCloudSea(ctx, cam, seaY = -9, time = 0) {
     const top = cam.sy(seaY);
     if (top > VIEW_H + 40) return;
+    const ember = this.theme === 'ember';
     const g = ctx.createLinearGradient(0, top - 30, 0, VIEW_H);
-    g.addColorStop(0, 'rgba(255, 246, 236, 0)');
-    g.addColorStop(0.25, 'rgba(255, 240, 230, 0.85)');
-    g.addColorStop(1, 'rgba(244, 214, 214, 0.98)');
+    g.addColorStop(0, ember ? 'rgba(240, 160, 110, 0)' : 'rgba(255, 246, 236, 0)');
+    g.addColorStop(0.25, ember ? 'rgba(226, 170, 150, 0.85)' : 'rgba(255, 240, 230, 0.85)');
+    g.addColorStop(1, ember ? 'rgba(200, 110, 90, 0.98)' : 'rgba(244, 214, 214, 0.98)');
     ctx.fillStyle = g;
     ctx.fillRect(0, top - 30, VIEW_W, VIEW_H - top + 30);
-    ctx.fillStyle = 'rgba(255, 250, 244, 0.92)';
+    ctx.fillStyle = ember ? 'rgba(236, 196, 180, 0.92)' : 'rgba(255, 250, 244, 0.92)';
     for (let i = -1; i < 14; i++) {
       const x = ((i * 90 - cam.x * cam.zoom * 0.6 + time * 8) % 1260 + 1260) % 1260 - 120;
       ctx.beginPath();

@@ -10,6 +10,16 @@ const DESTINATIONS = {
   ironhorn: { name: 'FAR YARD', roof: '#b8662e', wall: '#d9cdb8' },
   'free-yard': { name: 'GUILD YARD', roof: '#2c3e50', wall: '#e6dccb' },
   probe: { name: 'FAR SHELF STATION', roof: '#6b4f8a', wall: '#e8dfd0' },
+  ashfall: { name: 'SMELTER', roof: '#7a2e1f', wall: '#d9b8a0' },
+  'rover-ridge': { name: 'GAUGE STATION', roof: '#b8662e', wall: '#e6d2b8' },
+  'kite-courier': { name: 'SAMPLE ROCK', roof: '#6b4f8a', wall: '#e0d4c4' },
+};
+
+/** Buildings beside a tower or a demolition site. */
+const SIDE_HOUSES = {
+  gullpoint: { x: -7.5, name: 'GULLPOINT', roof: '#3f5a2e', wall: '#efe4cc' },
+  'ember-bell': { x: -7.5, name: 'BELL HALL', roof: '#3d3352', wall: '#e2d4c4' },
+  'old-mill': { x: -5.5, name: 'COTTAGE', roof: '#7a2e1f', wall: '#efe0c8' },
 };
 
 export function drawProps(ctx, cam, contract, time = 0) {
@@ -25,8 +35,9 @@ export function drawProps(ctx, cam, contract, time = 0) {
     const last = sorted.at(-1);
     drawBunting(ctx, cam, last[0] + 1.2, last[1] + 2.1, last[0] + 4.2, last[1] + 2.1);
   }
-  if (contract.kind === 'flight') drawLaunchPad(ctx, cam, -4.75, 0);
-  if (contract.kind === 'tower') drawBuilding(ctx, cam, -7.5, 0, { name: 'GULLPOINT', roof: '#3f5a2e', wall: '#efe4cc' });
+  if (contract.kind === 'flight') drawLaunchPad(ctx, cam, (contract.mounts[0].x + contract.mounts[1].x) / 2, 0);
+  const side = SIDE_HOUSES[contract.id];
+  if (side) drawBuilding(ctx, cam, side.x, 0, side);
 }
 
 function drawStation(ctx, cam, x, y, contract) {

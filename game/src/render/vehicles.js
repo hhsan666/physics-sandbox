@@ -206,8 +206,51 @@ export function drawProbePod(ctx, cam, a, b, time = 0) {
   ctx.restore();
 }
 
+/** The Ember Bell: a bronze bell hung from a yoke, swinging with the gale. */
+export function drawBell(ctx, cam, p, time = 0) {
+  const x = cam.sx(p.x);
+  const y = cam.sy(p.y);
+  const z = cam.zoom;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = INK;
+  ctx.fillRect(-0.6 * z - 2, -0.12 * z - 2, 1.2 * z + 4, 0.24 * z + 4);
+  ctx.fillStyle = '#6b4a2a';
+  ctx.fillRect(-0.6 * z, -0.12 * z, 1.2 * z, 0.24 * z);
+  ctx.rotate(Math.sin(time * 2.2) * 0.12);
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.moveTo(-0.22 * z - 2, 0.05 * z);
+  ctx.quadraticCurveTo(-0.3 * z - 2, 0.75 * z, -0.62 * z - 2, 1.0 * z + 2);
+  ctx.lineTo(0.62 * z + 2, 1.0 * z + 2);
+  ctx.quadraticCurveTo(0.3 * z + 2, 0.75 * z, 0.22 * z + 2, 0.05 * z);
+  ctx.closePath();
+  ctx.fill();
+  const g = ctx.createLinearGradient(-0.6 * z, 0, 0.6 * z, 0);
+  g.addColorStop(0, '#8a5a1e');
+  g.addColorStop(0.45, '#e8b04a');
+  g.addColorStop(1, '#7a4a16');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(-0.22 * z, 0.08 * z);
+  ctx.quadraticCurveTo(-0.3 * z, 0.75 * z, -0.6 * z, 0.98 * z);
+  ctx.lineTo(0.6 * z, 0.98 * z);
+  ctx.quadraticCurveTo(0.3 * z, 0.75 * z, 0.22 * z, 0.08 * z);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(0, 1.08 * z, 0.12 * z, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** The Gullpoint lamp: brass housing, glass and, when lit, a sweeping beam. */
-export function drawLamp(ctx, cam, p, lit = false, time = 0) {
+export function drawLamp(ctx, cam, p, lit = false, time = 0, style = 'lamp') {
+  if (style === 'bell') {
+    drawBell(ctx, cam, p, time);
+    return;
+  }
   const x = cam.sx(p.x);
   const y = cam.sy(p.y);
   const z = cam.zoom;

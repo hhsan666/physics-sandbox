@@ -18,6 +18,12 @@ export class Blueprint {
     const bp = new Blueprint();
     for (const a of contract.anchors ?? []) bp.addNode(a[0], a[1], { anchor: true });
     for (const m of contract.mounts ?? []) bp.addNode(m.x, m.y, { mount: m.kind, mass: m.mass });
+    // A condemned building already standing on the site: locked, free and not the player's.
+    const pb = contract.prebuilt;
+    if (pb) {
+      const ids = pb.nodes.map(([x, y], i) => bp.addNode(x, y, { locked: true, old: true, mass: i === pb.nodes.length - 1 ? pb.capMass : undefined }).id);
+      for (const [a, b] of pb.members) bp.members.push({ id: bp.nextId++, a: ids[a], b: ids[b], material: pb.material, locked: true });
+    }
     return bp;
   }
 
@@ -93,14 +99,14 @@ export class Blueprint {
   }
 
   removeMember(id) {
-    this.members = this.members.filter((m) => m.id !== id);
+    this.members = this.members.filter((m) => m.id !== id || m.locked);
     this.pruneLooseNodes();
   }
 
-  /** Delete a node with its members and parts; anchors and mounts stay. */
+  /** Delete a node with its members and parts; anchors, mounts and locked buildings stay. */
   removeNode(id) {
     const n = this.node(id);
-    if (!n || n.anchor || n.mount) return false;
+    if (!n || n.anchor || n.mount || n.locked) return false;
     this.members = this.members.filter((m) => m.a !== id && m.b !== id);
     this.parts = this.parts.filter((p) => p.node !== id);
     this.nodes = this.nodes.filter((x) => x.id !== id);
@@ -116,7 +122,7 @@ export class Blueprint {
       used.add(m.b);
     }
     for (const p of this.parts) used.add(p.node);
-    this.nodes = this.nodes.filter((n) => n.anchor || n.mount || used.has(n.id));
+    this.nodes = this.nodes.filter((n) => n.anchor || n.mount || n.locked || used.has(n.id));
   }
 
   partOn(nodeId) {
@@ -141,6 +147,7 @@ export class Blueprint {
     const byPart = {};
     let total = 0;
     for (const m of this.members) {
+      if (m.locked) continue;
       const c = memberCost(m.material, this.length(m), upgrades);
       byPart[m.material] = (byPart[m.material] ?? 0) + c;
       total += c;
@@ -156,7 +163,7 @@ export class Blueprint {
   /** How many of each tool the design uses. */
   counts() {
     const c = {};
-    for (const m of this.members) c[m.material] = (c[m.material] ?? 0) + 1;
+    for (const m of this.members) if (!m.locked) c[m.material] = (c[m.material] ?? 0) + 1;
     for (const p of this.parts) c[p.part] = (c[p.part] ?? 0) + 1;
     return c;
   }

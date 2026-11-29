@@ -189,6 +189,48 @@ const FACES = {
       ctx.restore();
     }
   },
+  salamander(ctx, c) {
+    blob(ctx, '#e0622f', 0, 4, 26, 21);
+    ctx.fillStyle = '#ffb347';
+    for (const [x, y] of [[-12, -8], [10, -12], [14, 6], [-16, 8]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    eye(ctx, -10, -4, 4.5);
+    eye(ctx, 10, -4, 4.5);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0, 8, 12, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+    // Hard hat with a lamp.
+    ctx.fillStyle = c.accent;
+    ctx.beginPath();
+    ctx.ellipse(0, -18, 22, 12, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-26, -19, 52, 5);
+    ctx.strokeRect(-26, -19, 52, 5);
+    blob(ctx, '#fff3b0', 0, -26, 5, 4);
+  },
+  mole(ctx, c) {
+    blob(ctx, '#5a4a5f', 0, 6, 24, 24);
+    blob(ctx, '#f0b8c0', 0, 12, 8, 6);
+    blob(ctx, INK, -9, -2, 3, 3);
+    blob(ctx, INK, 9, -2, 3, 3);
+    // Round spectacles and a bell-ringer's cap.
+    ctx.strokeStyle = '#e8b04a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(-9, -2, 6.5, 0, Math.PI * 2);
+    ctx.arc(9, -2, 6.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    blob(ctx, c.coat, 0, -22, 18, 8);
+    blob(ctx, c.accent, 0, -31, 4, 4);
+  },
   hare(ctx, c) {
     blob(ctx, '#d8c9b6', -9, -30, 6, 18, -0.15);
     blob(ctx, '#d8c9b6', 9, -30, 6, 18, 0.15);

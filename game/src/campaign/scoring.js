@@ -39,6 +39,18 @@ export function evaluateGoals(contract, summary, cost) {
         met = summary.won && summary.breaks.length === 0;
         detail = `${summary.breaks.length} snapped`;
         break;
+      case 'down':
+        met = summary.won;
+        detail = summary.towerHeight !== null ? `top at ${summary.towerHeight.toFixed(1)} m` : '';
+        break;
+      case 'charges':
+        met = summary.won && summary.charges <= goal.limit;
+        detail = `${summary.charges} used`;
+        break;
+      case 'side':
+        met = summary.won && summary.fellAway === true;
+        detail = summary.fellAway ? 'fell east' : 'fell west';
+        break;
       default:
         break;
     }
@@ -88,6 +100,22 @@ export function liveGoals(contract, run, cost) {
         state = n > 0 ? 'failed' : ended ? (won ? 'met' : 'failed') : 'pending';
         break;
       }
+      case 'down':
+        detail = run?.towerHeight !== undefined ? `top ${run.towerHeight.toFixed(1)} m` : '';
+        if (ended) state = won ? 'met' : 'failed';
+        break;
+      case 'charges': {
+        const n = run ? run.rig.charges.length : 0;
+        detail = `${n} placed`;
+        state = n <= g.limit ? (ended && !won ? 'failed' : 'met') : 'failed';
+        break;
+      }
+      case 'side': {
+        const moved = run && run.oldStartX !== undefined ? run.vehicleCenter.x - run.oldStartX : 0;
+        detail = moved > 0.5 ? 'leaning east' : moved < -0.5 ? 'leaning west' : 'upright';
+        if (ended) state = won && moved > 0.5 ? 'met' : 'failed';
+        break;
+      }
       default:
         break;
     }
@@ -100,7 +128,9 @@ export function scoreRun(contract, summary, cost) {
   const passed = goals[0].met;
   const stars = passed ? goals.filter((g) => g.met).length : 0;
   const rows = [];
-  if (passed) rows.push({ label: contract.kind === 'tower' ? 'Lamp held' : contract.kind === 'flight' ? 'Probe landed' : 'Delivery', points: 1000 });
+  const passLabel = { tower: 'Load held', flight: 'Payload arrived', demolition: 'Building down' };
+  if (passed) rows.push({ label: passLabel[contract.kind] ?? 'Delivery', points: 1000 });
+  if (contract.kind === 'demolition' && summary.bestChain > 1) rows.push({ label: `Chain reaction ×${summary.bestChain}`, points: summary.bestChain * 40 });
   else rows.push({ label: 'Contract failed', points: 0 });
   if (summary.crates > 0) rows.push({ label: `Cargo ${summary.delivered}/${summary.crates}`, points: summary.delivered * 150 });
   if (contract.kind === 'flight') {

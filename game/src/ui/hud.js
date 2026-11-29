@@ -6,7 +6,7 @@
 import { CONDITION_COLORS, BRASS, INK, PAPER, bodyFont, headFont, stressColor } from '../render/palette.js';
 import { drawPortrait } from '../render/portraits.js';
 import { MATERIALS, NODE_PARTS, toolInfo } from '../parts/materials.js';
-import { CONTRACTS, WORLD_NAME } from '../campaign/contracts.js';
+import { CONTRACTS, WORLDS, worldOf } from '../campaign/contracts.js';
 import { keyCap, meter, outlinedText, panel, roundRect, speechBubble, star, text } from './widgets.js';
 import { priceLabel } from '../build/toolbar.js';
 
@@ -44,11 +44,13 @@ export function drawRouteBar(ctx, ledger, current, progress = null) {
   const y = 10;
   const w = 296;
   panel(ctx, x, y, w, progress ? 74 : 56);
+  const world = worldOf(current ?? CONTRACTS[0]);
+  const route = CONTRACTS.filter((c) => (c.world ?? 1) === world.id);
   ctx.fillStyle = BRASS;
   ctx.font = headFont(11);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(WORLD_NAME.toUpperCase(), x + 10, y + 7);
+  ctx.fillText(`${world.name.toUpperCase()} · WORLD ${world.id}/${WORLDS.length}`, x + 10, y + 7);
   const stars = ledger ? ledger.totalStars() : 0;
   text(ctx, `★ ${stars}/${CONTRACTS.length * 3}`, x + w - 10, y + 7, 11, BRASS, 800, 'right', 'top');
   const x0 = x + 26;
@@ -60,8 +62,8 @@ export function drawRouteBar(ctx, ledger, current, progress = null) {
   ctx.moveTo(x0, ly);
   ctx.lineTo(x1, ly);
   ctx.stroke();
-  CONTRACTS.forEach((c, i) => {
-    const cx = x0 + ((x1 - x0) * i) / (CONTRACTS.length - 1);
+  route.forEach((c, i) => {
+    const cx = x0 + ((x1 - x0) * i) / (route.length - 1);
     const rec = ledger?.record(c.id);
     const isCur = current && c.id === current.id;
     const done = rec && rec.stars > 0;
@@ -70,7 +72,7 @@ export function drawRouteBar(ctx, ledger, current, progress = null) {
       ctx.lineWidth = 4;
       if (i > 0) {
         ctx.beginPath();
-        ctx.moveTo(cx - (x1 - x0) / (CONTRACTS.length - 1), ly);
+        ctx.moveTo(cx - (x1 - x0) / (route.length - 1), ly);
         ctx.lineTo(cx, ly);
         ctx.stroke();
       }
@@ -320,6 +322,7 @@ export function drawPartCard(ctx, toolId, x = 10, y = 140, upgrades = null) {
   } else {
     const p = NODE_PARTS[toolId];
     if (toolId === 'wheel') rows.push(['TORQUE', p.torque, 1200, `${p.torque} N·m`], ['GRIP', p.friction, 1.2, `μ ${p.friction}`], ['WEIGHT', p.mass, 60, `${p.mass} kg`]);
+    else if (toolId === 'charge') rows.push(['BLAST', p.impulse, 1000, `${p.impulse} N·s`], ['RADIUS', p.radius, 4, `${p.radius} m`], ['FUSE', p.fuse, 3, `${p.fuse} s`]);
     else rows.push(['LIFT', p.lift / 9.81, 200, `${Math.round(p.lift / 9.81)} kg`], ['TETHER', p.tether, 4, `${p.tether} m rope`], ['WEIGHT', p.mass, 60, `${p.mass} kg`]);
   }
   const h = 46 + rows.length * 17 + 30;

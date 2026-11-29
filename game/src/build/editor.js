@@ -168,8 +168,8 @@ export class BlueprintEditor {
         this.blueprint.removePart(part.id);
         return 'deleted';
       }
-      if (this.hoverNode.anchor || this.hoverNode.mount) {
-        this.say('Anchors and mounts stay put', time);
+      if (this.hoverNode.anchor || this.hoverNode.mount || this.hoverNode.locked) {
+        this.say('Anchors, mounts and old buildings stay put', time);
         return 'refused';
       }
       this.snapshot();
@@ -178,6 +178,10 @@ export class BlueprintEditor {
       return 'deleted';
     }
     if (this.hoverMember) {
+      if (this.hoverMember.locked) {
+        this.say('The old building only comes down with charges', time);
+        return 'refused';
+      }
       this.snapshot();
       this.blueprint.removeMember(this.hoverMember.id);
       this.hoverMember = null;

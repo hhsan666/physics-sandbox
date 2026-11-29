@@ -13,7 +13,9 @@ export class DistanceJoint {
     this.material = material;
     this.rest = options.rest ?? Math.hypot(b.x - a.x, b.y - a.y);
     const ea = options.ea ?? material.ea;
+    this.ea = ea;
     this.compliance = this.rest / ea; // metres per newton
+    this.piston = null; // {base, stroke, rate, extended} for a steam piston
     const k = options.strength ?? 1;
     this.tensionLimit = material.tension * k;
     this.compressionLimit = (material.rope ? Infinity : material.compression) * k;

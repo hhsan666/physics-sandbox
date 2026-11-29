@@ -3,9 +3,9 @@
 // tread plate, a copper thruster. In a test the fill takes the stress colour and hot members glow;
 // snapped stubs end in a jagged break. Build mode draws the same parts as a clean blueprint.
 
-import { INK, mixRGB, stressColor, stressRGB } from './palette.js';
+import { INK, headFont, mixRGB, stressColor, stressRGB } from './palette.js';
 
-const WIDTH = { wood: 0.17, steel: 0.16, rope: 0.07, rubber: 0.13, road: 0.25, ironroad: 0.28, thruster: 0.32 };
+const WIDTH = { wood: 0.17, oldwood: 0.2, steel: 0.16, rope: 0.07, rubber: 0.13, road: 0.25, ironroad: 0.28, thruster: 0.32, piston: 0.3 };
 
 export function memberWidth(materialId, zoom) {
   const w = WIDTH[materialId] ?? 0.15;
@@ -34,6 +34,11 @@ export function drawMember(ctx, cam, ax, ay, bx, by, mat, opts = {}) {
 
   if (mat.rope) {
     drawRope(ctx, len, w, mat, opts, mode, stress);
+    ctx.restore();
+    return;
+  }
+  if (mat.id === 'piston') {
+    drawPiston(ctx, len, w, mat, opts, mode, stress);
     ctx.restore();
     return;
   }
@@ -99,7 +104,20 @@ function drawMaterialDetail(ctx, mat, len, h, mode, stress) {
   const dark = mode === 'test' ? mixRGB(mat.dark, stressRGB(stress), 0.35) : mat.dark;
   const light = mode === 'test' ? mixRGB(mat.light, stressRGB(stress), 0.3) : mat.light;
   switch (mat.id) {
+    case 'oldwood':
     case 'wood': {
+      if (mat.id === 'oldwood') {
+        // Weathered: cracks and a nail line across the old timber.
+        ctx.strokeStyle = 'rgba(40, 28, 20, 0.7)';
+        ctx.lineWidth = 1.5;
+        for (let x = h * 1.4; x < len - h; x += h * 3.1) {
+          ctx.beginPath();
+          ctx.moveTo(x, -h * 0.45);
+          ctx.lineTo(x + h * 0.4, -h * 0.05);
+          ctx.lineTo(x + h * 0.15, h * 0.4);
+          ctx.stroke();
+        }
+      }
       ctx.strokeStyle = dark;
       ctx.lineWidth = Math.max(1, h * 0.09);
       for (const off of [-0.18, 0.16]) {
@@ -233,6 +251,86 @@ function drawBreak(ctx, len, h, mat, fill) {
     ctx.lineTo(len + h * 0.6, -h * 0.05);
     ctx.stroke();
   }
+}
+
+/** A steam piston: a thick barrel from the a end and a bright rod that slides out of it. */
+function drawPiston(ctx, len, w, mat, opts, mode, stress) {
+  const baseLen = (opts.basePx ?? len) * 0.62;
+  const barrel = Math.min(len - 4, baseLen);
+  const tint = mode === 'test' ? mixRGB(mat.color, stressRGB(stress), 0.45) : mat.color;
+  ctx.fillStyle = INK;
+  roundBar(ctx, barrel - 4, -w * 0.22 - 2, len - barrel + 6, w * 0.44 + 4, w * 0.22);
+  ctx.fill();
+  ctx.fillStyle = mat.light;
+  roundBar(ctx, barrel - 4, -w * 0.22, len - barrel + 4, w * 0.44, w * 0.2);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  roundBar(ctx, -2, -w / 2 - 2, barrel + 4, w + 4, 4);
+  ctx.fill();
+  ctx.fillStyle = tint;
+  roundBar(ctx, 0, -w / 2, barrel, w, 3);
+  ctx.fill();
+  ctx.fillStyle = mat.dark;
+  for (const t of [0.25, 0.6, 0.92]) ctx.fillRect(barrel * t - 2, -w / 2, 4, w);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(3, -w * 0.38, barrel - 6, w * 0.16);
+  // The rod's end eye.
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(len, 0, w * 0.32 + 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = mat.light;
+  ctx.beginPath();
+  ctx.arc(len, 0, w * 0.32, 0, Math.PI * 2);
+  ctx.fill();
+  if (opts.extended) {
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(barrel + 6, -w * 0.7, w * 0.35, 0, Math.PI * 2);
+    ctx.arc(barrel + 14, -w * 0.95, w * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** A blast charge strapped to a node, its fuse burning down to `left` seconds. */
+export function drawCharge(ctx, cam, x, y, left = null, time = 0) {
+  const px = cam.sx(x);
+  const py = cam.sy(y);
+  const s = Math.max(5, cam.zoom * 0.2);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.fillStyle = INK;
+  ctx.fillRect(-s * 1.6 - 2, -s * 1.1 - 2, s * 3.2 + 4, s * 2.2 + 4);
+  for (let i = -1; i <= 1; i++) {
+    ctx.fillStyle = '#c0392b';
+    ctx.fillRect(i * s - s * 0.45, -s * 1.1, s * 0.9, s * 2.2);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(i * s - s * 0.3, -s * 1.0, s * 0.2, s * 2.0);
+  }
+  ctx.fillStyle = '#2b2b2b';
+  ctx.fillRect(-s * 1.6, -s * 0.2, s * 3.2, s * 0.4);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 1.1);
+  ctx.quadraticCurveTo(s * 0.8, -s * 2.2, s * 1.4, -s * 2.4);
+  ctx.stroke();
+  if (left !== null) {
+    const flick = 0.6 + 0.4 * Math.sin(time * 40);
+    ctx.fillStyle = `rgba(255, 220, 90, ${flick})`;
+    ctx.beginPath();
+    ctx.arc(s * 1.4, -s * 2.4, s * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = headFont(Math.max(9, Math.round(s * 1.3)));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(`${left.toFixed(1)}s`, s * 2, -s * 2.4);
+    ctx.fillStyle = '#ffcf5a';
+    ctx.fillText(`${left.toFixed(1)}s`, s * 2, -s * 2.4);
+  }
+  ctx.restore();
 }
 
 function drawRope(ctx, len, w, mat, opts, mode, stress) {

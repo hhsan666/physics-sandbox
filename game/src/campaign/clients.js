@@ -62,6 +62,30 @@ export const CLIENTS = {
       lose: 'That was LOUD. Again! Again!',
     },
   },
+  ashby: {
+    id: 'ashby', name: 'Forewoman Basalt Ashby', title: 'Quarry boss', species: 'salamander',
+    coat: '#7a2e1f', accent: '#ffb347',
+    lines: {
+      intro: 'Cinder Reach does not wait for anyone. Bring down what is old, raise what is new, and mind my cottage.',
+      build: 'Old timber fails at its feet. Hit the legs on the side you want it to fall.',
+      start: 'Fire in the hole! Everybody back!',
+      crisis: 'It is going the wrong way! Do something!',
+      win: 'Ha! Flat as a griddle, and the cottage untouched. You can work here.',
+      lose: 'Still standing. The old mill laughs at us again.',
+    },
+  },
+  tolly: {
+    id: 'tolly', name: 'Tolly Brassbell', title: 'Keeper of the Ember Bell', species: 'mole',
+    coat: '#3d3352', accent: '#e8b04a',
+    lines: {
+      intro: 'The Ember Bell warns the whole reach when the vents wake. It must hang high and ring true.',
+      build: 'Bells swing, apprentice. A tower that cannot sway a little will crack a lot.',
+      start: 'Here comes the gale off the vents...',
+      crisis: 'The bell is swinging wide! Too wide!',
+      win: 'DONG! Every miner in the reach heard that. Thank you.',
+      lose: 'That was a very loud bell to drop.',
+    },
+  },
   ada: {
     id: 'ada', name: 'Guildmaster Ada Ironwhistle', title: 'Guild head', species: 'hare',
     coat: '#2c3e50', accent: '#e67e22',

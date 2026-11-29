@@ -4,7 +4,21 @@
 
 import { INK } from './palette.js';
 
-const STRATA = ['#b08566', '#9c7358', '#a87d5f', '#8f684f', '#9a7156'];
+const STRATA_BY_THEME = {
+  sky: ['#b08566', '#9c7358', '#a87d5f', '#8f684f', '#9a7156'],
+  ember: ['#5e4b55', '#4f3e48', '#665260', '#47363f', '#584551'],
+};
+const CAPS = { sky: ['#3f7a32', '#74b553', '#5a9a3f'], ember: ['#5a5048', '#9a8f7a', '#7a705f'] };
+let STRATA = STRATA_BY_THEME.sky;
+let CAP = CAPS.sky;
+let EMBER = false;
+
+/** Pick the rock and grass colours of a world before drawing its terrain. */
+export function setTerrainTheme(theme) {
+  STRATA = STRATA_BY_THEME[theme] ?? STRATA_BY_THEME.sky;
+  CAP = CAPS[theme] ?? CAPS.sky;
+  EMBER = theme === 'ember';
+}
 
 function tracePolygon(ctx, cam, pts) {
   ctx.beginPath();
@@ -69,6 +83,21 @@ export function drawTerrain(ctx, cam, shapes) {
     shade.addColorStop(1, 'rgba(60, 30, 50, 0.55)');
     ctx.fillStyle = shade;
     ctx.fillRect(cam.sx(minX) - 4, cam.sy(maxY) - 4, (maxX - minX) * cam.zoom + 8, (maxY - minY) * cam.zoom + 8);
+    if (EMBER) {
+      // Glowing seams of the cinder rock.
+      ctx.strokeStyle = 'rgba(255, 140, 60, 0.75)';
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 9; i++) {
+        const x = minX + ((i * 5.37 + 1.3) % 1) * (maxX - minX);
+        const y = minY + ((i * 2.71 + 0.4) % 1) * (maxY - minY) * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(cam.sx(x), cam.sy(y));
+        ctx.lineTo(cam.sx(x + 0.6), cam.sy(y - 0.5));
+        ctx.lineTo(cam.sx(x + 0.3), cam.sy(y - 1.1));
+        ctx.lineTo(cam.sx(x + 0.9), cam.sy(y - 1.6));
+        ctx.stroke();
+      }
+    }
     ctx.fillStyle = 'rgba(60, 40, 30, 0.25)';
     for (let i = 0; i < 60; i++) {
       const x = minX + ((i * 7.31) % 1) * (maxX - minX);
@@ -95,21 +124,21 @@ function drawEdgeDetails(ctx, cam, shape) {
     const y1 = cam.sy(e.by);
     if (e.ny > 0.6) {
       // Grass cap with tufts.
-      ctx.strokeStyle = '#3f7a32';
+      ctx.strokeStyle = CAP[0];
       ctx.lineWidth = Math.max(5, cam.zoom * 0.22);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x0, y0 + 1);
       ctx.lineTo(x1, y1 + 1);
       ctx.stroke();
-      ctx.strokeStyle = '#74b553';
+      ctx.strokeStyle = CAP[1];
       ctx.lineWidth = Math.max(3, cam.zoom * 0.12);
       ctx.beginPath();
       ctx.moveTo(x0, y0 - 1);
       ctx.lineTo(x1, y1 - 1);
       ctx.stroke();
       const len = Math.hypot(x1 - x0, y1 - y0);
-      ctx.strokeStyle = '#5a9a3f';
+      ctx.strokeStyle = CAP[2];
       ctx.lineWidth = 2;
       for (let s = 12; s < len; s += 23 + (i % 5) * 3) {
         const t = s / len;

@@ -49,7 +49,8 @@ export class FractureMonitor {
       const f = j.force;
       const limit = f >= 0 ? j.tensionLimit : j.compressionLimit;
       const ratio = limit === Infinity ? 0 : Math.abs(f) / limit;
-      j.stress += (ratio - j.stress) * 0.3;
+      // Readings past twice the limit (a blast-weakened member) are shown as 200%.
+      j.stress += (Math.min(2, ratio) - j.stress) * 0.3;
       if (!j.stub && j.breakable) {
         if (j.stress > j.peakStress) j.peakStress = j.stress;
         if (j.stress > peak) peak = j.stress;

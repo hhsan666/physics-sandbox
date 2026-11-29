@@ -43,6 +43,7 @@ export function rockPillar(cx, top, halfWidth = 1.1, depth = 7) {
 }
 
 const CROSSING_TOOLS = ['wood', 'steel', 'rope', 'rubber', 'road'];
+const ALL_TOOLS = ['wood', 'steel', 'rope', 'rubber', 'road', 'ironroad', 'wheel', 'balloon', 'thruster', 'piston', 'charge'];
 
 export const CONTRACTS = [
   {
@@ -124,6 +125,120 @@ export const CONTRACTS = [
   },
 ];
 
+/** The condemned mill of Cinder Reach: an X-braced timber tower with a heavy cap, free on the ground. */
+function oldMill() {
+  // The feet stand 0.15 m up: exactly resting on the ground, with no overlap to spring out of.
+  const levels = [[0.15, 2], [2.5, 2], [5, 1.5], [7.5, 1.5], [9.5, 1]];
+  const cx = 3;
+  const nodes = [];
+  const members = [];
+  levels.forEach(([y, half]) => nodes.push([cx - half, y], [cx + half, y]));
+  nodes.push([cx, 11]); // the cap's ridge
+  const idx = (lvl, side) => lvl * 2 + side;
+  for (let l = 0; l < levels.length; l++) {
+    members.push([idx(l, 0), idx(l, 1)]);
+    if (l === 0) continue;
+    members.push([idx(l - 1, 0), idx(l, 0)], [idx(l - 1, 1), idx(l, 1)]);
+    members.push([idx(l - 1, 0), idx(l, 1)], [idx(l - 1, 1), idx(l, 0)]);
+  }
+  const top = levels.length - 1;
+  members.push([idx(top, 0), nodes.length - 1], [idx(top, 1), nodes.length - 1]);
+  return { nodes, members, material: 'oldwood', capMass: 140 };
+}
+
+const CINDER = [
+  {
+    id: 'old-mill', index: 6, world: 2, title: 'Old Mill Demolition', client: 'ashby', kind: 'demolition',
+    summary: 'Bring the condemned mill down, away from the cottage.',
+    terrain: [[-40, -10, 40, -10, 40, 0, -40, 0]],
+    anchors: [[10, 0], [12, 0]],
+    prebuilt: oldMill(),
+    targetHeight: 3, budget: 420, tools: ['charge', 'rope'],
+    stars: [
+      { id: 'down', text: 'Mill top below 3 m' },
+      { id: 'charges', text: 'Use at most 3 charges', limit: 3 },
+      { id: 'side', text: 'Topple it away from the cottage' },
+    ],
+    camera: { x: 3, y: 4.5, zoom: 34 }, build: { minX: -2, maxX: 13, minY: 0, maxY: 12 },
+    wind: 0, seed: 606,
+  },
+  {
+    id: 'ashfall', index: 7, world: 2, title: 'Ashfall Span', client: 'ashby', kind: 'crossing',
+    summary: 'Twenty metres of ash and two old pillars for the Ironhorn.',
+    terrain: [westIsland(0), eastIsland(20), rockPillar(7, -3.5, 1.0, 6), rockPillar(13, -3.5, 1.0, 6)],
+    anchors: [[0, 0], [20, 0], [0.45, -2.4], [19.55, -2.4], [6.5, -3.5], [7.5, -3.5], [12.5, -3.5], [13.5, -3.5]],
+    vehicle: { type: 'ironEngine', x: -9, y: 0 },
+    goalX: 26, budget: 5200, tools: ['wood', 'steel', 'rope', 'road', 'ironroad', 'piston'],
+    stars: [
+      { id: 'deliver', text: 'Engine reaches the smelter', crates: 0 },
+      { id: 'budget', text: 'Spend at most $4,300', limit: 4300 },
+      { id: 'stress', text: 'Peak stress below 90%', limit: 0.9 },
+    ],
+    camera: { x: 10, y: 0.5, zoom: 25 }, build: { minX: -1.5, maxX: 21.5, minY: -8, maxY: 6 },
+    wind: 0, seed: 707,
+  },
+  {
+    id: 'ember-bell', index: 8, world: 2, title: 'The Ember Bell', client: 'tolly', kind: 'tower',
+    summary: 'Hang the 300 kg bell 10.5 m up and ring it through the gale.',
+    terrain: [[-40, -9, -12, -12, 12, -12, 40, -9, 40, 0, -40, 0]],
+    anchors: [[-3, 0], [-1, 0], [1, 0], [3, 0]],
+    mounts: [{ x: 0, y: 10.5, kind: 'lamp', mass: 300 }], mountStyle: 'bell',
+    holdSeconds: 15, minHeight: 9, budget: 2400, tools: ['wood', 'steel', 'rope', 'rubber'],
+    stars: [
+      { id: 'hold', text: 'Bell stays above 9 m for 15 s' },
+      { id: 'budget', text: 'Spend at most $1,900', limit: 1900 },
+      { id: 'sway', text: 'Bell sways less than 0.6 m', limit: 0.6 },
+    ],
+    camera: { x: 0, y: 5.2, zoom: 31 }, build: { minX: -6, maxX: 6, minY: 0, maxY: 12.5 },
+    wind: 300, seed: 808,
+  },
+  {
+    id: 'rover-ridge', index: 9, world: 2, title: 'Rover over the Ridge', client: 'fennick', kind: 'flight',
+    summary: 'Build a rover that carries the gauge pod up the ridge and over the crack.',
+    terrain: [
+      [-40, -8, 4, -8, 4, 0, -40, 0],
+      [4, -8, 14, -8, 14, 1.5, 8, 1.5, 4, 0],
+      [16, -8, 46, -8, 46, 0, 16, 0],
+    ],
+    anchors: [],
+    mounts: [{ x: -6, y: 0.75, kind: 'pod', mass: 55 }, { x: -4.5, y: 0.75, kind: 'pod', mass: 55 }],
+    goalX: 24, budget: 1600, tools: ['wood', 'steel', 'rubber', 'wheel', 'piston', 'thruster'],
+    stars: [
+      { id: 'land', text: 'Pod reaches the gauge station' },
+      { id: 'budget', text: 'Spend at most $1,100', limit: 1100 },
+      { id: 'intact', text: 'No member snaps', limit: 0 },
+    ],
+    camera: { x: 9, y: 2, zoom: 24 }, build: { minX: -9, maxX: -1, minY: 0, maxY: 4 },
+    wind: 0, seed: 909,
+  },
+  {
+    id: 'kite-courier', index: 10, world: 2, title: 'Kite Courier', client: 'quill', kind: 'flight',
+    summary: 'Carry the sample pod 34 m against the headwind.',
+    terrain: [westIsland(0), eastIsland(34, -1)],
+    anchors: [],
+    mounts: [{ x: -5.5, y: 0.75, kind: 'pod', mass: 55 }, { x: -4, y: 0.75, kind: 'pod', mass: 55 }],
+    goalX: 35, budget: 1700, tools: ['wood', 'steel', 'rope', 'balloon', 'thruster', 'piston'],
+    stars: [
+      { id: 'land', text: 'Pod reaches the far rock' },
+      { id: 'budget', text: 'Spend at most $1,250', limit: 1250 },
+      { id: 'intact', text: 'No member snaps', limit: 0 },
+    ],
+    camera: { x: 13, y: 3, zoom: 19 }, build: { minX: -9, maxX: -0.5, minY: 0, maxY: 6 },
+    wind: 140, windDir: -1, seed: 1010,
+  },
+];
+for (const c of CONTRACTS) c.world = 1;
+CONTRACTS.push(...CINDER);
+
+export const WORLDS = [
+  { id: 1, name: 'Driftmark Skyport', theme: 'sky' },
+  { id: 2, name: 'Cinder Reach', theme: 'ember' },
+];
+
+export function worldOf(contract) {
+  return WORLDS.find((w) => w.id === (contract.world ?? 1)) ?? WORLDS[0];
+}
+
 export const SANDBOX = {
   id: 'free-yard', index: 0, title: 'The Free Yard', client: 'ada', kind: 'crossing', sandbox: true,
   summary: 'Every part, no budget. Spawn a tram and break things.',
@@ -131,14 +246,14 @@ export const SANDBOX = {
   anchors: [[0, 0], [14, 0], [0.45, -2.4], [13.55, -2.4], [7, -5.5]],
   vehicle: { type: 'teaTram', x: -7.5, y: 0 },
   goalX: 19, budget: Infinity,
-  tools: ['wood', 'steel', 'rope', 'rubber', 'road', 'ironroad', 'wheel', 'balloon', 'thruster'],
+  tools: ALL_TOOLS,
   stars: [
     { id: 'deliver', text: 'Tram reaches the far side', crates: 1 },
     { id: 'cargo', text: 'Deliver every crate', crates: 3 },
     { id: 'stress', text: 'Peak stress below 85%', limit: 0.85 },
   ],
   camera: { x: 7, y: 0.5, zoom: 32 }, build: { minX: -6, maxX: 20, minY: -9, maxY: 8 },
-  wind: 0, seed: 909,
+  wind: 0, seed: 919, world: 1,
 };
 
 export const WORLD_NAME = 'Driftmark Skyport';

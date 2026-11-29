@@ -5,6 +5,7 @@
 import { STEP_SECONDS } from '../physics/world.js';
 import { memberCondition } from '../physics/fracture.js';
 import { centroid, setThrottle } from '../parts/vehicles.js';
+import { detonate, setPistons } from '../physics/actuators.js';
 import { CrisisDirector } from './crisis.js';
 
 const SETTLE_SECONDS = 0.9;
@@ -54,6 +55,33 @@ export class TestRun {
     this.hooks.onCallout?.(text, kind);
   }
 
+  /** Charges go off when their fuse, counted from the start of the run, burns down. */
+  lightFuses() {
+    if (this.state !== 'running' && this.state !== 'won' && this.state !== 'lost') return;
+    for (const c of this.rig.charges) {
+      if (c.done || !c.node.alive || this.time < SETTLE_SECONDS + c.fuse) continue;
+      c.done = true;
+      const blast = detonate(this.world, c.node.x, c.node.y, c.spec);
+      this.callout(this.rig.charges.filter((k) => k.done).length > 1 ? `BOOM ×${this.rig.charges.filter((k) => k.done).length}!` : 'BOOM!', 'blast');
+      this.hooks.onBlast?.(blast);
+    }
+  }
+
+  /** The X key: send every steam piston out, or bring them back in. */
+  togglePistons() {
+    this.pistonsOut = !this.pistonsOut;
+    const n = setPistons(this.world.joints, this.pistonsOut);
+    if (n > 0) this.callout(this.pistonsOut ? 'PISTONS OUT!' : 'PISTONS IN', 'air');
+    return n;
+  }
+
+  /** Height of the tallest standing piece of a condemned building, for a demolition. */
+  oldHeight() {
+    let top = -Infinity;
+    for (const p of this.world.particles) if (p.alive && p.tag === 'old' && p.y > top) top = p.y;
+    return top === -Infinity ? 0 : top;
+  }
+
   /** Step the simulation by one fixed step. */
   step() {
     if (this.finished) return;
@@ -65,6 +93,7 @@ export class TestRun {
       for (const w of rig.wheels) w.wheel.motorOn = true;
       this.hooks.onStart?.();
     }
+    this.lightFuses();
     const peak = this.world.step(dt);
     this.time += dt;
     if (peak > this.peakStress && this.state !== 'settling') this.peakStress = peak;
@@ -127,6 +156,20 @@ export class TestRun {
         } else this.lose('toppled');
       }
     }
+    if (c.kind === 'demolition') {
+      const h = this.oldHeight();
+      this.towerHeight = h;
+      const olds = this.world.particles.filter((p) => p.alive && p.tag === 'old');
+      const mid = olds.length ? centroid(olds) : { x: this.oldStartX ?? 0, y: 0 };
+      if (this.oldStartX === undefined) this.oldStartX = mid.x;
+      this.vehicleCenter = { x: mid.x, y: h };
+      this.recordPath({ x: mid.x, y: h });
+      if (this.state === 'running') {
+        this.downTime = h < c.targetHeight ? (this.downTime ?? 0) + dt : 0;
+        if (this.downTime > 0.5) this.win('demolished');
+        else if (this.time > 12) this.lose('still standing');
+      }
+    }
     if (c.kind === 'flight' && rig.mounts.pod.length) {
       const pod = centroid(rig.mounts.pod);
       this.vehicleCenter = pod;
@@ -155,7 +198,8 @@ export class TestRun {
     this.state = 'won';
     this.outcome = reason;
     if (this.rig.vehicle) setThrottle(this.rig.vehicle, false);
-    this.callout(reason === 'held' ? 'LAMP HELD!' : reason === 'landed' ? 'TOUCHDOWN!' : 'DELIVERED!', 'win');
+    const shout = { held: 'LAMP HELD!', landed: 'TOUCHDOWN!', demolished: 'DEMOLISHED!' };
+    this.callout(shout[reason] ?? 'DELIVERED!', 'win');
     this.hooks.onWin?.(reason);
   }
 
@@ -206,7 +250,20 @@ export class TestRun {
         const sway = lamp ? Math.abs(lamp.x - this.lampStart.x) : 0;
         current = sway > 0.6 ? 'LEANING' : sway > 0.2 ? 'SWAYING' : 'HOLDING';
       }
-      return { label: 'LAMP', states, current };
+      return { label: c.mountStyle === 'bell' ? 'BELL' : 'LAMP', states, current };
+    }
+    if (c.kind === 'demolition') {
+      const states = ['STANDING', 'FUSE LIT', 'BLAST', 'TOPPLING', 'DOWN', 'STILL UP'];
+      let current = 'STANDING';
+      const fired = this.rig.charges.filter((k) => k.done).length;
+      const lastBlast = this.world.blasts.at(-1);
+      if (done) current = done === 'won' ? 'DOWN' : 'STILL UP';
+      else if (this.state === 'running') {
+        if (lastBlast && this.world.time - lastBlast.time < 0.35) current = 'BLAST';
+        else if (fired > 0) current = 'TOPPLING';
+        else current = 'FUSE LIT';
+      }
+      return { label: 'OLD MILL', states, current };
     }
     if (c.kind === 'flight') {
       const states = ['ON PAD', 'CLIMBING', 'CRUISING', 'DESCENDING', 'ARRIVED', 'LOST'];
@@ -279,6 +336,9 @@ export class TestRun {
       crisis: this.crisis.record(),
       census: this.census(),
       notes: this.notes,
+      charges: this.rig.charges.length,
+      towerHeight: this.towerHeight ?? null,
+      fellAway: this.contract.kind === 'demolition' ? (this.vehicleCenter?.x ?? 0) - (this.oldStartX ?? 0) > 0.5 : null,
     };
   }
 }

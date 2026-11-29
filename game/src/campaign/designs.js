@@ -36,7 +36,9 @@ function knees(bp, anchor, nodes, material = 'wood') {
 
 export const SAMPLE_DESIGNS = {
   'gull-gap': (bp) => {
-    warrenTruss(bp, 0, 10, 4, 2, 'road', 'wood', 'wood');
+    // Five 2 m panels, 2.5 m deep: every node on the 0.5 m grid, and it carries the ferry tram
+    // with room to spare (peak near 89%), no Crisis Call needed.
+    warrenTruss(bp, 0, 10, 5, 2.5, 'road', 'wood', 'wood');
   },
   teacup: (bp) => {
     const left = warrenTruss(bp, 0, 7.5, 3, 2, 'road', 'wood', 'wood');
@@ -93,12 +95,97 @@ export const SAMPLE_DESIGNS = {
     knees(bp, [17.55, -2.4], [t.bottom[5]], 'steel');
   },
   'free-yard': (bp) => {
-    const left = warrenTruss(bp, 0, 7, 3, 2, 'road', 'steel', 'wood');
-    const right = warrenTruss(bp, 7, 14, 3, 2, 'road', 'steel', 'wood');
-    join(bp, left.top.at(-1), right.top[0], 'steel');
-    knees(bp, [7, -5.5], [left.bottom.at(-1)], 'wood');
+    // Seven 2 m panels with a steel top chord, propped from the pillar through a knee node.
+    warrenTruss(bp, 0, 14, 7, 2.5, 'road', 'steel', 'wood');
+    const knee = at(bp, 7, -3);
+    join(bp, at(bp, 7, -5.5), knee, 'steel');
+    join(bp, knee, at(bp, 6, 0), 'steel');
+    join(bp, knee, at(bp, 8, 0), 'steel');
   },
 };
+
+Object.assign(SAMPLE_DESIGNS, {
+  'old-mill': (bp) => {
+    // Charges on the east foot and the east knee, and a rope that drags the top east.
+    const foot = bp.nodeNear(5, 0.15, 0.1);
+    const knee = bp.nodeNear(5, 2.5, 0.1);
+    bp.attachPart(foot.id, 'charge');
+    bp.attachPart(knee.id, 'charge');
+    join(bp, bp.nodeNear(4.5, 5, 0.1), bp.nodeNear(10, 0, 0.1), 'rope');
+  },
+  ashfall: (bp) => {
+    const t = warrenTruss(bp, 0, 20, 8, 3, 'ironroad', 'steel', 'steel');
+    knees(bp, [7.5, -3.5], [t.bottom[3]], 'steel');
+    knees(bp, [12.5, -3.5], [t.bottom[5]], 'steel');
+    knees(bp, [6.5, -3.5], [t.bottom[2]], 'steel');
+    knees(bp, [13.5, -3.5], [t.bottom[6]], 'steel');
+  },
+  'ember-bell': (bp) => {
+    const levels = [0, 2.5, 5, 7.5, 10.5];
+    const half = [3, 2.5, 2, 1.5, 1];
+    let prev = [at(bp, -3, 0), at(bp, 3, 0)];
+    for (let i = 1; i < levels.length; i++) {
+      const l = at(bp, -half[i], levels[i]);
+      const r = at(bp, half[i], levels[i]);
+      const mat = i <= 2 ? 'steel' : 'wood';
+      join(bp, prev[0], l, mat);
+      join(bp, prev[1], r, mat);
+      join(bp, l, r, 'wood');
+      join(bp, prev[0], r, 'wood');
+      join(bp, prev[1], l, 'wood');
+      prev = [l, r];
+    }
+    const bell = bp.nodes.find((n) => n.mount === 'lamp');
+    join(bp, prev[0], bell, 'steel');
+    join(bp, prev[1], bell, 'steel');
+    join(bp, at(bp, -1, 0), at(bp, -2.5, 2.5), 'rope');
+    join(bp, at(bp, 1, 0), at(bp, 2.5, 2.5), 'rope');
+  },
+  'rover-ridge': (bp) => {
+    const [p0, p1] = bp.nodes.filter((n) => n.mount === 'pod');
+    const w0 = at(bp, -7.5, 0.5);
+    const w1 = at(bp, -3, 0.5);
+    join(bp, w0, p0, 'steel');
+    join(bp, p1, w1, 'steel');
+    join(bp, w0, w1, 'steel');
+    join(bp, w0, p1, 'wood');
+    join(bp, p0, w1, 'wood');
+    // The pods sit almost level with the axles, so a roof node braced to both wheels keeps the
+    // frame from folding flat (a flat frame lets the pod flip under the axle line and drag).
+    const roof = at(bp, -5.5, 2);
+    join(bp, p0, roof, 'wood');
+    join(bp, p1, roof, 'wood');
+    join(bp, w0, roof, 'wood');
+    join(bp, w1, roof, 'wood');
+    bp.attachPart(w0.id, 'wheel');
+    bp.attachPart(w1.id, 'wheel');
+  },
+  'kite-courier': (bp) => {
+    const [p0, p1] = bp.nodes.filter((n) => n.mount === 'pod');
+    const top0 = at(bp, -5.5, 2.5);
+    const top1 = at(bp, -4, 2.5);
+    join(bp, p0, top0, 'wood');
+    join(bp, p1, top1, 'wood');
+    join(bp, top0, top1, 'wood');
+    join(bp, p0, top1, 'wood');
+    const tail = at(bp, -6.5, 1.5);
+    const nose = at(bp, -5.5, 1.5);
+    join(bp, p0, tail, 'wood');
+    join(bp, top0, tail, 'wood');
+    bp.addMember(tail.id, nose.id, 'thruster');
+    join(bp, nose, p0, 'wood');
+    join(bp, nose, top0, 'wood');
+    const tail2 = at(bp, -5, 3.5);
+    const nose2 = at(bp, -4, 3.5);
+    join(bp, top0, tail2, 'wood');
+    join(bp, top1, nose2, 'wood');
+    bp.addMember(tail2.id, nose2.id, 'thruster');
+    join(bp, tail2, top1, 'wood');
+    bp.attachPart(top0.id, 'balloon');
+    bp.attachPart(top1.id, 'balloon');
+    bp.attachPart(tail2.id, 'balloon');
+  },
+});
 
 export function sampleBlueprint(contract) {
   const bp = Blueprint.fromContract(contract);

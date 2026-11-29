@@ -47,6 +47,21 @@ export const MATERIALS = {
     color: '#6f7f8f', light: '#aab8c6', dark: '#2d3742', sound: 'metal',
     blurb: 'Heavy-duty deck for engines.',
   },
+  oldwood: {
+    id: 'oldwood', name: 'Weathered Timber', short: 'OLD WOOD', key: '',
+    density: 8, ea: 2.6e5, tension: 11000, compression: 8500, maxStrain: 0.22,
+    maxLength: 4.0, costPerMetre: 0, splits: true, rope: false, surface: false,
+    color: '#8d7a63', light: '#b9a68c', dark: '#4a3d30', sound: 'wood',
+    blurb: 'Condemned timber of an old building.',
+  },
+  piston: {
+    id: 'piston', name: 'Steam Piston', short: 'PISTON', key: '0',
+    density: 18, ea: 1.2e6, tension: 32000, compression: 30000, maxStrain: 0.25,
+    maxLength: 3.0, minLength: 1.0, costPerMetre: 0, flatCost: 120, stroke: 0.6, rate: 1.1,
+    splits: false, rope: false, surface: false,
+    color: '#5b6f7f', light: '#d8e3ec', dark: '#22303b', sound: 'metal',
+    blurb: 'X in a test: extends 60%, X again: back.',
+  },
   thruster: {
     id: 'thruster', name: 'Ember Thruster', short: 'THRUSTER', key: '9',
     density: 20, ea: 1.2e6, tension: 30000, compression: 26000, maxStrain: 0.2,
@@ -69,10 +84,21 @@ export const NODE_PARTS = {
     radius: 0.95, mass: 3, lift: 1200, tether: 2.6, ropeMaterial: 'rope',
     color: '#f2a03d', light: '#ffd27a', blurb: 'Lifts 120 kg, less up high.',
   },
+  charge: {
+    id: 'charge', name: 'Blast Charge', short: 'CHARGE', key: '-', cost: 70,
+    mass: 4, fuse: 1.3, impulse: 900, radius: 3.4, shatter: 1.1, weaken: 2.0,
+    color: '#c0392b', light: '#ff8a5a', blurb: 'Blows 1.3 s after the start. Breaks all nearby.',
+  },
 };
 
 /** Toolbar order: members first, then node parts. */
-export const TOOL_ORDER = ['wood', 'steel', 'rope', 'rubber', 'road', 'ironroad', 'wheel', 'balloon', 'thruster'];
+export const TOOL_ORDER = ['wood', 'steel', 'rope', 'rubber', 'road', 'ironroad', 'wheel', 'balloon', 'thruster', 'piston', 'charge'];
+
+/** Keyboard code that selects each tool. */
+export const TOOL_KEYS = {
+  wood: 'Digit1', steel: 'Digit2', rope: 'Digit3', rubber: 'Digit4', road: 'Digit5', ironroad: 'Digit6',
+  wheel: 'Digit7', balloon: 'Digit8', thruster: 'Digit9', piston: 'Digit0', charge: 'Minus',
+};
 
 export function toolInfo(id) {
   return MATERIALS[id] ?? NODE_PARTS[id] ?? null;

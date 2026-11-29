@@ -38,6 +38,26 @@ export class EffectSystem {
     this.items.push({ kind: 'ring', x, y, life: 0.25, age: 0, metal });
   }
 
+  /** A blast charge going off: flash, fireball, shock ring, smoke and flying splinters. */
+  explosion(x, y) {
+    const rng = this.rng;
+    this.items.push({ kind: 'flash', x, y, life: 0.3, age: 0 });
+    this.items.push({ kind: 'shock', x, y, life: 0.45, age: 0 });
+    for (let i = 0; i < 26; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const s = rng.range(2, 9);
+      this.items.push({ kind: 'flame', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 2, life: rng.range(0.25, 0.6), age: 0, size: rng.range(0.25, 0.55) });
+    }
+    for (let i = 0; i < 16; i++) {
+      this.items.push({ kind: 'smoke', x: x + rng.range(-0.6, 0.6), y: y + rng.range(-0.3, 0.6), vx: rng.range(-1.8, 1.8), vy: rng.range(0.6, 2.4), life: rng.range(1.4, 2.6), age: 0, size: rng.range(0.35, 0.7) });
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const s = rng.range(4, 12);
+      this.items.push({ kind: 'splinter', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 3, life: rng.range(0.8, 1.6), age: 0, rot: rng.range(0, 6), spin: rng.range(-18, 18), len: rng.range(0.15, 0.4), color: rng.pick(['#8d7a63', '#b9a68c', '#5a4a3a']) });
+    }
+  }
+
   dust(x, y, size = 0.7) {
     const rng = this.rng;
     this.items.push({ kind: 'dust', x, y, vx: rng.range(-1.2, 1.2), vy: rng.range(0.3, 1.4), life: rng.range(0.9, 1.8), age: 0, size: size * rng.range(0.8, 1.3) });
@@ -62,7 +82,7 @@ export class EffectSystem {
         items.splice(i, 1);
         continue;
       }
-      if (p.kind === 'ring') continue;
+      if (p.kind === 'ring' || p.kind === 'flash' || p.kind === 'shock') continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.kind === 'splinter') {
@@ -126,6 +146,26 @@ export class EffectSystem {
           ctx.beginPath();
           ctx.arc(x, y, p.size * cam.zoom * (1 - t * 0.5), 0, Math.PI * 2);
           ctx.fill();
+          break;
+        }
+        case 'flash': {
+          const r = (0.6 + t * 2.4) * cam.zoom;
+          const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+          g.addColorStop(0, `rgba(255, 255, 230, ${1 - t})`);
+          g.addColorStop(0.4, `rgba(255, 200, 90, ${0.8 * (1 - t)})`);
+          g.addColorStop(1, 'rgba(255, 120, 40, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case 'shock': {
+          ctx.strokeStyle = `rgba(255, 245, 220, ${0.85 * (1 - t)})`;
+          ctx.lineWidth = 6 * (1 - t) + 1;
+          ctx.beginPath();
+          ctx.arc(x, y, (0.4 + t * 3.6) * cam.zoom, 0, Math.PI * 2);
+          ctx.stroke();
           break;
         }
         case 'ring': {

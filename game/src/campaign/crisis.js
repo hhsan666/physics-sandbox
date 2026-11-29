@@ -19,7 +19,8 @@ export class CrisisDirector {
   }
 
   watch() {
-    if (this.used || this.active || this.run.contract.kind === 'flight') return;
+    const kind = this.run.contract.kind;
+    if (this.used || this.active || kind === 'flight' || kind === 'demolition') return;
     const hot = this.run.hottestMember();
     if (hot && hot.stress >= CRISIS_TRIGGER) this.open(hot);
   }
@@ -34,7 +35,7 @@ export class CrisisDirector {
     if (c.kind === 'tower') remaining = Math.max(0, c.holdSeconds - run.holdTime);
     const s = member.stress;
     const risk = (base) => Math.round(Math.max(4, Math.min(96, base + (s - CRISIS_TRIGGER) * 160 + remaining * 1.6)));
-    const options = [{ key: '1', id: 'brace', label: 'Clamp a steel brace', price: 40, risk: risk(6), tag: 'SAFE' }];
+    const options = [{ key: '1', id: 'brace', label: 'Clamp 3 steel braces', price: 40, risk: risk(6), tag: 'SAFE' }];
     if (c.kind === 'crossing') {
       options.push({ key: '2', id: 'dump', label: 'Dump the rear crate', price: 0, risk: risk(30), tag: 'RISKY' });
       options.push({ key: '3', id: 'throttle', label: 'Full throttle!', price: 0, risk: risk(52), tag: 'GAMBLE' });
@@ -67,9 +68,14 @@ export class CrisisDirector {
     const run = this.run;
     const world = run.world;
     if (option.id === 'brace') {
-      a.member.tensionLimit *= 1.8;
-      a.member.compressionLimit *= 1.8;
-      a.member.braced = true;
+      // Clamp braces onto the three hottest members still standing when the call is made: the one
+      // that raised the alarm may already have snapped in the slow seconds before the decision.
+      const hot = run.rig.memberList.filter((j) => !j.broken && !j.braced).sort((p, q) => q.stress - p.stress).slice(0, 3);
+      for (const j of hot) {
+        j.tensionLimit *= 1.8;
+        j.compressionLimit *= 1.8;
+        j.braced = true;
+      }
     } else if (option.id === 'dump' && run.rig.vehicle) {
       const crates = run.rig.vehicle.crates.filter((_, i) => !run.lostCrates.has(i));
       crates.sort((p, q) => p.corners[0].x - q.corners[0].x);

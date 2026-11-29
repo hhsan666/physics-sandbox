@@ -8,8 +8,8 @@ import { VEHICLES } from '../parts/vehicles.js';
 import { BRASS, INK, PAPER, bodyFont, headFont, stressColor } from './palette.js';
 import { drawProps } from './props.js';
 import { closestOnSegment } from '../core/vec2.js';
-import { drawAnchor, drawScenery, drawTerrain } from './terrain.js';
-import { drawBalloon, drawMember, drawNode } from './members.js';
+import { drawAnchor, drawScenery, drawTerrain, setTerrainTheme } from './terrain.js';
+import { drawBalloon, drawCharge, drawMember, drawNode } from './members.js';
 import { crateLabel, drawCrate, drawLamp, drawProbePod, drawVehicle, drawWheel } from './vehicles.js';
 import { drawTrail } from './particles.js';
 import { VIEW_H, VIEW_W } from './camera.js';
@@ -17,6 +17,7 @@ import { VIEW_H, VIEW_W } from './camera.js';
 export function drawWorld(ctx, cam, contract, backdrop, shapes, time) {
   backdrop.draw(ctx, cam, time);
   drawScenery(ctx, cam, contract.scenery ?? []);
+  setTerrainTheme(backdrop.theme);
   drawTerrain(ctx, cam, shapes);
   drawProps(ctx, cam, contract, time);
   if (contract.goalX !== undefined && contract.kind !== 'tower') drawGoalFlag(ctx, cam, contract);
@@ -164,11 +165,17 @@ export function drawRig(ctx, cam, rig, run, effects, time) {
   for (const j of joints) {
     drawMember(ctx, cam, j.a.x, j.a.y, j.b.x, j.b.y, j.material, {
       stress: j.stress, mode: 'test', stub: j.stub, braced: j.braced, slack: j.slack, time,
+      basePx: j.piston ? j.piston.base * cam.zoom : undefined, extended: j.piston?.extended,
     });
   }
   for (const p of world.particles) {
     if (p.tag === 'anchor') drawAnchor(ctx, cam, p.x, p.y);
-    else if (p.tag === 'node' && p.kind !== 'wheel') drawNode(ctx, cam, p.x, p.y, 'test');
+    else if ((p.tag === 'node' || p.tag === 'old') && p.kind !== 'wheel') drawNode(ctx, cam, p.x, p.y, 'test');
+  }
+  for (const c of rig.charges ?? []) {
+    if (c.done || !c.node.alive) continue;
+    const left = run && run.state !== 'settling' ? Math.max(0, 0.9 + c.fuse - run.time) : 0.9 + c.fuse;
+    drawCharge(ctx, cam, c.node.x, c.node.y, left, time);
   }
   for (const w of rig.wheels) if (w.alive) drawWheel(ctx, cam, w, 'cog');
   for (const b of rig.balloons) {
@@ -176,7 +183,7 @@ export function drawRig(ctx, cam, rig, run, effects, time) {
     else if (b.bag.alive) drawBalloon(ctx, cam, b.bag.x, b.bag.y, b.bag.radius / 0.8, time);
   }
   if (rig.mounts.pod.length === 2) drawProbePod(ctx, cam, rig.mounts.pod[0], rig.mounts.pod[1], time);
-  if (rig.mounts.lamp) drawLamp(ctx, cam, rig.mounts.lamp, run && run.state !== 'settling', time);
+  if (rig.mounts.lamp) drawLamp(ctx, cam, rig.mounts.lamp, run && run.state !== 'settling', time, rig.contract.mountStyle);
   if (rig.vehicle) {
     const label = crateLabel(rig.vehicle);
     for (const c of rig.vehicle.crates) if (c.corners[0].alive) drawCrate(ctx, cam, c, label);
@@ -247,9 +254,10 @@ export function drawBlueprintDesign(ctx, cam, editor, contract, time) {
   }
   for (const n of bp.nodes) {
     if (n.anchor) drawAnchor(ctx, cam, n.x, n.y, editor.hoverNode?.id === n.id);
-    else if (n.mount === 'lamp') drawLamp(ctx, cam, n, false, time);
+    else if (n.mount === 'lamp') drawLamp(ctx, cam, n, false, time, contract.mountStyle);
     else drawNode(ctx, cam, n.x, n.y, 'build', { hover: editor.hoverNode?.id === n.id });
   }
+  for (const p of bp.parts) if (p.part === 'charge') drawCharge(ctx, cam, bp.node(p.node).x, bp.node(p.node).y, null, time);
   const pods = bp.nodes.filter((n) => n.mount === 'pod');
   if (pods.length === 2) drawProbePod(ctx, cam, pods[0], pods[1], time);
   for (const p of bp.parts) {

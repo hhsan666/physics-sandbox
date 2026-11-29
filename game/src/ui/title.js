@@ -1,11 +1,11 @@
 // The title screen over a live showcase bridge: the Girder & Gale logo, the menu, the campaign
-// map of Driftmark Skyport with every contract's client, best stars and best score, the guild
-// ledger, and the numbers that say how big the game is.
+// map of both worlds (Driftmark Skyport and Cinder Reach) with every contract's client, best
+// stars and best score, the guild ledger, and the numbers that say how big the game is.
 
 import { BRASS, INK, PAPER, bodyFont, headFont } from '../render/palette.js';
 import { drawPortrait } from '../render/portraits.js';
 import { CLIENTS } from '../campaign/clients.js';
-import { CONTRACTS, SANDBOX, WORLD_NAME } from '../campaign/contracts.js';
+import { CONTRACTS, SANDBOX, WORLDS } from '../campaign/contracts.js';
 import { TOOL_ORDER } from '../parts/materials.js';
 import { UPGRADES } from '../campaign/progress.js';
 import { SIM_HZ } from '../physics/world.js';
@@ -56,8 +56,8 @@ export function drawTitle(ctx, ui, view) {
 
   // Scale strip.
   const facts = [
-    [`${CONTRACTS.length}`, 'CONTRACTS'], [`${Object.keys(CLIENTS).length}`, 'CLIENTS'], [`${TOOL_ORDER.length}`, 'PARTS'],
-    [`${SIM_HZ}`, 'HZ PHYSICS'], ['3', 'GOALS EACH'], [`${UPGRADES.length}`, 'UPGRADES'],
+    [`${CONTRACTS.length}`, 'CONTRACTS'], [`${WORLDS.length}`, 'WORLDS'], [`${Object.keys(CLIENTS).length}`, 'CLIENTS'],
+    [`${TOOL_ORDER.length}`, 'PARTS'], [`${SIM_HZ}`, 'HZ PHYSICS'], [`${CONTRACTS.length * 3}`, 'STAR GOALS'],
   ];
   facts.forEach(([n, label], i) => {
     const x = 40 + i * 162;
@@ -74,83 +74,83 @@ function drawCampaignMap(ctx, ui, ledger, time) {
   const y = 148;
   const w = 666;
   const h = 366;
-  panel(ctx, x, y, w, h, `CAMPAIGN MAP · ${WORLD_NAME.toUpperCase()}`);
-  // Islands and the route between them.
-  const spots = [[84, 250], [204, 150], [330, 252], [452, 142], [576, 236]];
+  panel(ctx, x, y, w, h, `CAMPAIGN MAP · ${WORLDS.length} WORLDS · ${CONTRACTS.length} CONTRACTS`);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x + 2, y + 24, w - 4, h - 26);
   ctx.clip();
-  const sea = ctx.createLinearGradient(0, y, 0, y + h);
-  sea.addColorStop(0, '#9fd0ec');
-  sea.addColorStop(1, '#f7d9a8');
-  ctx.fillStyle = sea;
-  ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  for (let i = 0; i < 9; i++) {
+  // Two bands of sky: Driftmark's sunset above, Cinder Reach's ember dusk below.
+  const rowH = (h - 26) / 2;
+  const bands = [['#9fd0ec', '#f7d9a8'], ['#5a3c62', '#e9824a']];
+  WORLDS.forEach((world, r) => {
+    const top = y + 24 + r * rowH;
+    const sky = ctx.createLinearGradient(0, top, 0, top + rowH);
+    sky.addColorStop(0, bands[r][0]);
+    sky.addColorStop(1, bands[r][1]);
+    ctx.fillStyle = sky;
+    ctx.fillRect(x, top, w, rowH);
+    text(ctx, `WORLD ${world.id} · ${world.name.toUpperCase()}`, x + 12, top + 16, 11, r === 0 ? INK : PAPER, 900);
+    const route = CONTRACTS.filter((c) => (c.world ?? 1) === world.id);
+    const spots = route.map((_, i) => [x + 70 + i * 128, top + (i % 2 === 0 ? 92 : 70)]);
+    ctx.strokeStyle = r === 0 ? 'rgba(29,23,36,0.55)' : 'rgba(255,220,180,0.6)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 7]);
     ctx.beginPath();
-    ctx.arc(x + 40 + i * 80, y + h - 18 + Math.sin(i + time) * 3, 34, Math.PI, 0);
-    ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(29,23,36,0.6)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([8, 7]);
-  ctx.beginPath();
-  spots.forEach(([sx, sy], i) => (i === 0 ? ctx.moveTo(x + sx, y + sy) : ctx.lineTo(x + sx, y + sy)));
-  ctx.stroke();
-  ctx.setLineDash([]);
-  CONTRACTS.forEach((c, i) => {
-    const [sx, sy] = spots[i];
-    const cx = x + sx;
-    const cy = y + sy;
-    const rec = ledger.record(c.id);
-    const open = i < ledger.data.unlocked;
-    // The island.
-    ctx.fillStyle = '#9c7358';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - 52, cy + 6);
-    ctx.lineTo(cx + 52, cy + 6);
-    ctx.lineTo(cx + 26, cy + 34);
-    ctx.lineTo(cx, cy + 50);
-    ctx.lineTo(cx - 30, cy + 30);
-    ctx.closePath();
-    ctx.fill();
+    spots.forEach(([sx, sy], i) => (i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy)));
     ctx.stroke();
-    ctx.fillStyle = '#74b553';
-    ctx.fillRect(cx - 52, cy, 104, 7);
-    ctx.strokeRect(cx - 52, cy, 104, 7);
-    drawPortrait(ctx, CLIENTS[c.client], cx, cy - 26, 44);
-    const hover = ui.register(`map:${c.id}`, cx - 56, cy - 52, 112, 112, c.id);
-    roundRect(ctx, cx - 62, cy + 54, 124, 50, 7);
-    ctx.fillStyle = hover && open ? 'rgba(255,207,90,0.95)' : 'rgba(29,23,36,0.88)';
-    ctx.fill();
-    ctx.strokeStyle = open ? BRASS : 'rgba(255,255,255,0.3)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    text(ctx, `${c.index}. ${c.title}`, cx, cy + 69, 10, hover && open ? INK : PAPER, 900, 'center');
-    stars(ctx, cx - 18, cy + 83, 6, rec?.stars ?? 0, 3, 3);
-    text(ctx, open ? (rec ? `best ${rec.score}` : 'new') : 'locked', cx, cy + 99, 9, hover && open ? INK : BRASS, 800, 'center');
-    if (!open) {
-      ctx.fillStyle = 'rgba(29,23,36,0.45)';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 26, 23, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.setLineDash([]);
+    route.forEach((c, i) => drawMapIsland(ctx, ui, ledger, c, spots[i][0], spots[i][1], r));
   });
   // The free yard, off the route.
-  const fx = x + w - 96;
-  const fy = y + 50;
-  ui.register('map:free-yard', fx - 70, fy - 22, 150, 44, SANDBOX.id);
-  roundRect(ctx, fx - 74, fy - 20, 156, 40, 8);
+  const fx = x + w - 86;
+  const fy = y + 40;
+  ui.register('map:free-yard', fx - 76, fy - 14, 152, 30, SANDBOX.id);
+  roundRect(ctx, fx - 76, fy - 14, 152, 30, 8);
   ctx.fillStyle = 'rgba(29,23,36,0.88)';
   ctx.fill();
   ctx.strokeStyle = '#8fe3ff';
   ctx.stroke();
-  text(ctx, 'FREE YARD SANDBOX', fx + 4, fy - 2, 11, '#8fe3ff', 900, 'center');
-  text(ctx, 'all 9 parts · no budget', fx + 4, fy + 13, 9, PAPER, 700, 'center');
+  text(ctx, 'FREE YARD SANDBOX', fx, fy - 1, 10, '#8fe3ff', 900, 'center');
+  text(ctx, `all ${TOOL_ORDER.length} parts · no budget`, fx, fy + 11, 8, PAPER, 700, 'center');
   ctx.restore();
+}
+
+/** One contract's island on the map: its client, title, best stars and score, or a lock. */
+function drawMapIsland(ctx, ui, ledger, c, cx, cy, row) {
+  const rec = ledger.record(c.id);
+  const open = c.index <= ledger.data.unlocked;
+  ctx.fillStyle = row === 0 ? '#9c7358' : '#5e4b55';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 40, cy + 4);
+  ctx.lineTo(cx + 40, cy + 4);
+  ctx.lineTo(cx + 20, cy + 24);
+  ctx.lineTo(cx, cy + 36);
+  ctx.lineTo(cx - 22, cy + 22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = row === 0 ? '#74b553' : '#9a8f7a';
+  ctx.fillRect(cx - 40, cy - 1, 80, 6);
+  ctx.strokeRect(cx - 40, cy - 1, 80, 6);
+  drawPortrait(ctx, CLIENTS[c.client], cx, cy - 20, 34);
+  const hover = ui.register(`map:${c.id}`, cx - 56, cy - 40, 112, 92, c.id);
+  roundRect(ctx, cx - 58, cy + 38, 116, 40, 6);
+  ctx.fillStyle = hover && open ? 'rgba(255,207,90,0.95)' : 'rgba(29,23,36,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = open ? BRASS : 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  text(ctx, `${c.index}. ${c.title}`, cx, cy + 51, 9, hover && open ? INK : PAPER, 900, 'center');
+  stars(ctx, cx - 30, cy + 66, 5, rec?.stars ?? 0, 3, 2.6);
+  text(ctx, open ? (rec ? `best ${rec.score}` : 'new') : 'locked', cx + 28, cy + 69, 8, hover && open ? INK : BRASS, 800, 'center');
+  if (!open) {
+    ctx.fillStyle = 'rgba(29,23,36,0.5)';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 20, 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawHelp(ctx) {

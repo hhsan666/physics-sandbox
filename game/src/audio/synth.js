@@ -136,6 +136,21 @@ export class SoundBoard {
     notes.forEach((f, i) => this.tone(t + i * 0.12, 'triangle', f, f * 0.99, 0.32, 0.16));
   }
 
+  /** A blast charge: a deep thump under a crackling burst. */
+  boom() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime;
+    this.tone(t, 'sine', 110, 30, 0.8, 0.6);
+    this.noiseBurst(t, 0.9, 'lowpass', 900, 0.8);
+    this.noiseBurst(t + 0.05, 0.5, 'highpass', 2500, 0.25);
+  }
+
+  /** Steam pistons moving. */
+  hiss() {
+    if (!this.ready()) return;
+    this.noiseBurst(this.ctx.currentTime, 0.6, 'highpass', 4000, 0.18);
+  }
+
   crisis() {
     if (!this.ready()) return;
     const t = this.ctx.currentTime;

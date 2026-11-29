@@ -7,13 +7,13 @@ import { assembleRig } from './build/assembler.js';
 import { BlueprintEditor } from './build/editor.js';
 import { Blueprint } from './build/blueprint.js';
 import { drawToolbar, toolsFor } from './build/toolbar.js';
-import { CONTRACTS, SANDBOX, contractById } from './campaign/contracts.js';
+import { CONTRACTS, SANDBOX, contractById, worldOf } from './campaign/contracts.js';
 import { clientOf } from './campaign/clients.js';
 import { TestRun } from './campaign/testrun.js';
 import { liveGoals, scoreRun } from './campaign/scoring.js';
 import { Ledger } from './campaign/progress.js';
 import { sampleBlueprint } from './campaign/designs.js';
-import { MATERIALS, TOOL_ORDER } from './parts/materials.js';
+import { TOOL_KEYS, TOOL_ORDER } from './parts/materials.js';
 import { Camera, VIEW_H, VIEW_W } from './render/camera.js';
 import { Backdrop } from './render/backdrop.js';
 import { EffectSystem } from './render/particles.js';
@@ -38,7 +38,7 @@ export const CRISIS_TIME_SCALE = 0.1;
 
 const TEST_KEYS = [
   ['SPACE', 'back to build'], ['S', 'slow-mo'], ['P', 'pause'], ['R', 'restart'], ['1-3', 'crisis choice'], ['F', 'force view'],
-  ['WHEEL', 'zoom'], ['V', 'sound'], ['ESC', 'build'],
+  ['X', 'pistons'], ['WHEEL', 'zoom'], ['V', 'sound'], ['ESC', 'build'],
 ];
 
 export class App {
@@ -102,7 +102,7 @@ export class App {
     const c = contractById('teacup');
     const rig = assembleRig(c, sampleBlueprint(c));
     const run = new TestRun(rig);
-    this.backdrop = new Backdrop(c.seed);
+    this.backdrop = new Backdrop(c.seed, worldOf(c).theme);
     this.terrainShapes = rig.world.terrain;
     return { contract: c, rig, run };
   }
@@ -112,7 +112,7 @@ export class App {
     this.contract = contract;
     const saved = blueprint ?? (this.ledger.blueprint(contract.id) ? Blueprint.fromJSON(this.ledger.blueprint(contract.id)) : null);
     this.editor = new BlueprintEditor(contract, saved, this.ledger.upgrades());
-    this.backdrop = new Backdrop(contract.seed);
+    this.backdrop = new Backdrop(contract.seed, worldOf(contract).theme);
     const probe = new PhysicsWorld();
     for (const poly of contract.terrain) probe.addTerrain(poly);
     this.terrainShapes = probe.terrain;
@@ -157,6 +157,11 @@ export class App {
         this.sound.snap(e.material, e.chain);
         this.camera.addShake(e.stub ? 1 : 2.5 + e.chain);
         this.recentSnap = this.run ? this.run.time : 0;
+      },
+      onBlast: (b) => {
+        this.effects.explosion(b.x, b.y);
+        this.sound.boom();
+        this.camera.addShake(9);
       },
       onCrisis: () => {
         this.sound.crisis();
@@ -259,8 +264,9 @@ export class App {
     else if (k === 'KeyF') this.activateMenu(1);
     else if (k === 'KeyL') this.activateMenu(2);
     else if (k === 'KeyH') this.activateMenu(3);
-    else if (/^Digit[1-5]$/.test(k)) {
-      const idx = Number(k.slice(5)) - 1;
+    else if (/^Digit[0-9]$/.test(k)) {
+      // 1-9 open contracts 1 to 9, 0 opens contract 10.
+      const idx = (Number(k.slice(5)) + 9) % 10;
       if (idx < this.ledger.data.unlocked) this.enterBuild(CONTRACTS[idx]);
     }
   }
@@ -332,8 +338,8 @@ export class App {
     else if (k === 'ArrowRight') cam.x += 1;
     else if (k === 'ArrowUp') cam.y += 1;
     else if (k === 'ArrowDown') cam.y -= 1;
-    else if (/^Digit[1-9]$/.test(k)) {
-      const id = TOOL_ORDER.find((t) => (MATERIALS[t]?.key ?? { wheel: '7', balloon: '8' }[t]) === k.slice(5));
+    else {
+      const id = TOOL_ORDER.find((t) => TOOL_KEYS[t] === k);
       if (id && !ed.selectTool(id)) ed.say('This contract does not allow that part', this.time);
     }
   }
@@ -362,6 +368,9 @@ export class App {
       this.enterBuild(this.contract, this.editor.blueprint);
     } else if (k === 'KeyS') this.slowmo = !this.slowmo;
     else if (k === 'KeyF') this.forceView = !this.forceView;
+    else if (k === 'KeyX') {
+      if (run.togglePistons() > 0) this.sound.hiss();
+    }
     else if (k === 'KeyP') this.paused = !this.paused;
     else if (k === 'KeyR') this.enterTest();
   }
@@ -582,7 +591,12 @@ export class App {
   }
 
   progressFor(c, run) {
-    if (c.kind === 'tower') return { value: run.holdTime, max: c.holdSeconds, label: `LAMP HELD ${run.holdTime.toFixed(1)} / ${c.holdSeconds} s` };
+    if (c.kind === 'tower') return { value: run.holdTime, max: c.holdSeconds, label: `${c.mountStyle === 'bell' ? 'BELL' : 'LAMP'} HELD ${run.holdTime.toFixed(1)} / ${c.holdSeconds} s` };
+    if (c.kind === 'demolition') {
+      const top = c.prebuilt.nodes.reduce((m, n) => Math.max(m, n[1]), 0);
+      const h = run.towerHeight ?? top;
+      return { value: Math.max(0, top - h), max: top - c.targetHeight, label: `MILL TOP ${h.toFixed(1)} m · TARGET < ${c.targetHeight} m` };
+    }
     const start = c.kind === 'flight' ? c.mounts[0].x : c.vehicle.x;
     const x = run.vehicleCenter ? run.vehicleCenter.x : start;
     const total = c.goalX - start;
@@ -595,11 +609,12 @@ export class App {
   start() {
     let last = performance.now();
     const loop = (now) => {
+      // Schedule the next frame first: one bad frame must never stop the game.
+      requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       this.update(dt);
       this.render();
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }

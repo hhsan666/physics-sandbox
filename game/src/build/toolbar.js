@@ -45,6 +45,7 @@ export function drawToolbar(ctx, ui, contract, selected, counts, opts = {}) {
   ctx.fillText(opts.subtitle ?? `${tools.length} types`, 12, y + 24);
   const slotW = Math.min(96, (VIEW_W - 250) / tools.length);
   const x0 = 96;
+  const compact = slotW < 84;
   tools.forEach((id, i) => {
     const info = toolInfo(id);
     const x = x0 + i * slotW;
@@ -57,34 +58,51 @@ export function drawToolbar(ctx, ui, contract, selected, counts, opts = {}) {
     ctx.strokeStyle = sel ? BRASS : 'rgba(251,243,228,0.25)';
     ctx.lineWidth = sel ? 3 : 1;
     ctx.stroke();
-    drawToolIcon(ctx, id, x + 22, sy + 22, sel);
-    ctx.fillStyle = sel ? INK : PAPER;
-    ctx.font = headFont(10);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(info.short, x + 40, sy + 7);
-    ctx.font = bodyFont(10, 700);
-    ctx.fillStyle = sel ? '#6b4a1a' : BRASS;
-    ctx.fillText(priceLabel(id), x + 40, sy + 21);
     const n = counts[id] ?? 0;
-    ctx.fillStyle = sel ? '#3a5b7a' : 'rgba(251,243,228,0.75)';
-    ctx.fillText(`×${n}`, x + 40, sy + 35);
-    // Key number badge.
+    if (compact) {
+      // Narrow slots: icon on top, name and price beneath, count in the corner.
+      drawToolIcon(ctx, id, x + slotW / 2, sy + 16, sel);
+      ctx.fillStyle = sel ? INK : PAPER;
+      ctx.font = headFont(9);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(info.short.length > 8 ? info.short.slice(0, 8) : info.short, x + slotW / 2, sy + 31);
+      ctx.font = bodyFont(9, 800);
+      ctx.fillStyle = sel ? '#6b4a1a' : BRASS;
+      ctx.fillText(priceLabel(id), x + slotW / 2, sy + 43);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = sel ? '#3a5b7a' : 'rgba(251,243,228,0.8)';
+      ctx.fillText(`×${n}`, x + slotW - 6, sy + 3);
+    } else {
+      drawToolIcon(ctx, id, x + 22, sy + 22, sel);
+      ctx.fillStyle = sel ? INK : PAPER;
+      ctx.font = headFont(10);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(info.short, x + 40, sy + 7);
+      ctx.font = bodyFont(10, 700);
+      ctx.fillStyle = sel ? '#6b4a1a' : BRASS;
+      ctx.fillText(priceLabel(id), x + 40, sy + 21);
+      ctx.fillStyle = sel ? '#3a5b7a' : 'rgba(251,243,228,0.75)';
+      ctx.fillText(`×${n}`, x + 40, sy + 35);
+    }
+    // Key badge.
     ctx.fillStyle = sel ? BRASS : 'rgba(0,0,0,0.45)';
-    roundRect(ctx, x + 6, sy + 38, 14, 14, 3);
+    roundRect(ctx, x + 6, compact ? sy + 3 : sy + 38, 14, 14, 3);
     ctx.fill();
     ctx.fillStyle = sel ? INK : PAPER;
     ctx.font = bodyFont(10, 900);
     ctx.textAlign = 'center';
-    ctx.fillText(info.key, x + 13, sy + 40);
+    ctx.textBaseline = 'top';
+    ctx.fillText(info.key, x + 13, compact ? sy + 5 : sy + 40);
   });
   ctx.restore();
   drawKeyStrip(ctx, opts.keys ?? DEFAULT_KEYS);
 }
 
 export const DEFAULT_KEYS = [
-  ['1-9', 'part'], ['LMB', 'place'], ['RMB', 'delete'], ['Ctrl+Z', 'undo'], ['Ctrl+Y', 'redo'],
-  ['G', 'grid'], ['SPACE', 'test'], ['S', 'slow-mo'], ['P', 'pause'], ['R', 'reset'], ['ESC', 'menu'],
+  ['1-0 -', 'part'], ['LMB', 'place'], ['RMB', 'delete'], ['Ctrl+Z', 'undo'], ['Ctrl+Y', 'redo'],
+  ['G', 'grid'], ['K', 'sample'], ['SPACE', 'test'], ['WHEEL', 'zoom'], ['ESC', 'menu'],
 ];
 
 export function drawKeyStrip(ctx, keys) {
@@ -109,7 +127,7 @@ export function drawToolIcon(ctx, id, cx, cy, selected = false) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.lineCap = 'round';
-  if (m && !m.thrust) {
+  if (m && !m.thrust && !m.stroke) {
     ctx.rotate(-0.5);
     ctx.strokeStyle = INK;
     ctx.lineWidth = m.rope ? 6 : id === 'road' || id === 'ironroad' ? 12 : 10;
@@ -141,6 +159,29 @@ export function drawToolIcon(ctx, id, cx, cy, selected = false) {
     ctx.moveTo(-11, -4);
     ctx.lineTo(-18, 0);
     ctx.lineTo(-11, 4);
+    ctx.fill();
+  } else if (id === 'piston') {
+    ctx.fillStyle = INK;
+    ctx.fillRect(-13, -6, 16, 12);
+    ctx.fillRect(1, -3, 13, 6);
+    ctx.fillStyle = m.color;
+    ctx.fillRect(-11, -4, 12, 8);
+    ctx.fillStyle = m.light;
+    ctx.fillRect(1, -1.5, 11, 3);
+  } else if (id === 'charge') {
+    ctx.fillStyle = INK;
+    ctx.fillRect(-10, -8, 20, 16);
+    ctx.fillStyle = '#c0392b';
+    for (let k = -1; k <= 1; k++) ctx.fillRect(k * 6 - 2.5, -7, 5, 14);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.quadraticCurveTo(5, -14, 9, -14);
+    ctx.stroke();
+    ctx.fillStyle = '#ffcf5a';
+    ctx.beginPath();
+    ctx.arc(9, -14, 2.5, 0, Math.PI * 2);
     ctx.fill();
   } else if (id === 'wheel') {
     ctx.fillStyle = INK;

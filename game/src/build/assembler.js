@@ -15,13 +15,13 @@ const POD_LINK = { ...MATERIALS.steel, id: 'pod', tension: Infinity, compression
 export function assembleRig(contract, blueprint, upgrades = new Set()) {
   const world = new PhysicsWorld({ killFloor: -42 });
   for (const poly of contract.terrain) world.addTerrain(poly, 'rock');
-  if (contract.wind) world.wind = new GustField(contract.seed, contract.wind);
+  if (contract.wind) world.wind = new GustField(contract.seed, contract.wind, contract.windDir ?? 1);
 
   const nodeMap = new Map();
   const mounts = { lamp: null, pod: [] };
   for (const n of blueprint.nodes) {
-    const p = world.createParticle(n.x, n.y, n.mount ? n.mass : NODE_MASS, 'node');
-    p.tag = n.anchor ? 'anchor' : n.mount ?? 'node';
+    const p = world.createParticle(n.x, n.y, n.mass ?? NODE_MASS, 'node');
+    p.tag = n.anchor ? 'anchor' : n.old ? 'old' : n.mount ?? 'node';
     p.blueprintId = n.id;
     if (n.anchor) p.pin();
     if (n.mount === 'lamp') {
@@ -48,6 +48,8 @@ export function assembleRig(contract, blueprint, upgrades = new Set()) {
       options.fuel = mat.fuel;
     }
     const j = world.connect(a, b, mat, options);
+    if (mat.stroke) j.piston = { base: j.rest, stroke: mat.stroke, rate: mat.rate, extended: false };
+    if (m.locked) j.locked = true;
     const mass = mat.density * j.rest;
     a.addMass(mass / 2);
     b.addMass(mass / 2);
@@ -56,9 +58,17 @@ export function assembleRig(contract, blueprint, upgrades = new Set()) {
 
   const wheels = [];
   const balloons = [];
+  const charges = [];
   for (const part of blueprint.parts) {
     const p = nodeMap.get(part.node);
     if (!p) continue;
+    if (part.part === 'charge') {
+      // Charges go off one after another, 0.15 s apart, in the order they were placed.
+      const spec = NODE_PARTS.charge;
+      p.addMass(spec.mass);
+      charges.push({ node: p, spec, fuse: spec.fuse + charges.length * 0.15, done: false });
+      continue;
+    }
     if (part.part === 'wheel') {
       const spec = NODE_PARTS.wheel;
       p.addMass(spec.mass);
@@ -89,7 +99,7 @@ export function assembleRig(contract, blueprint, upgrades = new Set()) {
   }
 
   const memberList = [...memberJoints.values()];
-  return { world, contract, blueprint, nodeMap, memberJoints, memberList, wheels, balloons, vehicle, mounts, upgrades };
+  return { world, contract, blueprint, nodeMap, memberJoints, memberList, wheels, balloons, charges, vehicle, mounts, upgrades };
 }
 
 /** Members of the rig still standing, including snapped ones, for the condition census. */
